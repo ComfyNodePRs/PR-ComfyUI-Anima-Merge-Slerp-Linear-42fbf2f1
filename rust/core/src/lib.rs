@@ -261,13 +261,13 @@ fn scan_values(values: &[f64]) -> Scan {
         let finite = if a < f64::INFINITY { a } else { 0.0 };
         max[l] = if finite > max[l] { finite } else { max[l] };
     };
-    let mut blocks = values.chunks_exact(LANES);
-    for block in &mut blocks {
+    let (blocks, rest) = values.as_chunks::<LANES>();
+    for block in blocks {
         for (l, &v) in block.iter().enumerate() {
             add(l, v);
         }
     }
-    for (l, &v) in blocks.remainder().iter().enumerate() {
+    for (l, &v) in rest.iter().enumerate() {
         add(l, v);
     }
     Scan {

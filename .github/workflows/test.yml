@@ -82,7 +82,7 @@ jobs:
           git clone --depth 1 https://github.com/Comfy-Org/ComfyUI "$RUNNER_TEMP/ComfyUI"
           pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt" pytest
-      - run: python -m pytest tests -q -p no:logging
+      - run: python -m pytest tests -q --show-capture=no
         env:
           ANIMA_MERGE_CORE: ${{ github.workspace }}/rust/target/release/lib_anima_merge_core.so
           COMFYUI_PATH: ${{ runner.temp }}/ComfyUI
