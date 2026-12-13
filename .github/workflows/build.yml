@@ -229,9 +229,9 @@ jobs:
         run: |
           git clone --depth 1 --branch "$COMFYUI_VERSION" https://github.com/Comfy-Org/ComfyUI "$RUNNER_TEMP/ComfyUI"
           if [ "$RUNNER_OS" = macOS ]; then
-            python -m pip install torch
+            python -m pip install torch torchvision torchaudio
           else
-            python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+            python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
           fi
           python -m pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt"
           echo "COMFYUI_PATH=$RUNNER_TEMP/ComfyUI" >> "$GITHUB_ENV"

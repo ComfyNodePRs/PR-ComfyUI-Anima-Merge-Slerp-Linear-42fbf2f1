@@ -57,7 +57,7 @@ jobs:
         if: matrix.comfyui
         run: |
           git clone --depth 1 --branch "$COMFYUI_VERSION" https://github.com/Comfy-Org/ComfyUI "$RUNNER_TEMP/ComfyUI"
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt"
           echo "COMFYUI_PATH=$RUNNER_TEMP/ComfyUI" >> "$GITHUB_ENV"
       - name: Test
@@ -80,7 +80,7 @@ jobs:
           PYO3_PYTHON: python
       - run: |
           git clone --depth 1 https://github.com/Comfy-Org/ComfyUI "$RUNNER_TEMP/ComfyUI"
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt" pytest
       - run: python -m pytest tests -q -p no:logging
         env:
