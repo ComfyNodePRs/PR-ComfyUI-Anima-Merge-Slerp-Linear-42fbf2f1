@@ -586,3 +586,36 @@ def test_core_nodes_accept_the_merged_model():
     for key, value in result.items():
         want = 0.5 * z[key].double() + 0.25 * (x[key].double() + y[key].double())
         assert torch.allclose(value.double(), want, rtol=1e-6, atol=1e-8), key
+
+
+@pytest.mark.parametrize("name", ["Anima", "CosmosT2IPredict2"])
+def test_with_comfyui_model_classes(output, name):
+    """The real BaseModel classes decide the key names; ComfyUI's own save node is the reference."""
+    import comfy.model_base
+    import comfy.supported_models
+
+    unet_config = dict(
+        image_model="anima" if name == "Anima" else "cosmos_predict2", max_img_h=240, max_img_w=240,
+        max_frames=128, in_channels=16, out_channels=16, patch_spatial=2, patch_temporal=1,
+        concat_padding_mask=True, model_channels=96, num_blocks=28, num_heads=4, crossattn_emb_channels=32,
+        pos_emb_cls="rope3d", pos_emb_learnable=True, use_adaln_lora=True, adaln_lora_dim=16)
+
+    def build(seed):
+        config = getattr(comfy.supported_models, name)(dict(unet_config))
+        config.set_inference_dtype(torch.float32, None)
+        base = config.get_model({})
+        assert type(base).__name__ == {"Anima": "Anima", "CosmosT2IPredict2": "CosmosPredict2"}[name]
+        generator = torch.Generator().manual_seed(seed)
+        for parameter in base.diffusion_model.parameters():
+            parameter.data = torch.randn(parameter.shape, generator=generator) * 0.02
+        return comfy.model_patcher.ModelPatcher(base, load_device=CPU, offload_device=CPU)
+
+    first, second = build(1), build(2)
+    path = save(merge(first, second, 0.5, "linear"), output, "FP32")
+    core_names = set(merge(first, second).state_dict_for_saving())
+    saved = load_file(path)
+    assert set(saved) == core_names
+    assert all(key.startswith("model.diffusion_model.") for key in saved)
+    key = "model.diffusion_model.blocks.0.self_attn.q_proj.weight"
+    want = 0.5 * first.model.state_dict()[key.removeprefix("model.")] + 0.5 * second.model.state_dict()[key.removeprefix("model.")]
+    assert torch.allclose(saved[key], want, rtol=1e-6, atol=1e-9)
