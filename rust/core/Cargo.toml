@@ -1,0 +1,12 @@
+[package]
+name = "anima-merge-core"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+bytemuck = "1"
+half = "2"
+libm = "0.2"
+rayon = "1"

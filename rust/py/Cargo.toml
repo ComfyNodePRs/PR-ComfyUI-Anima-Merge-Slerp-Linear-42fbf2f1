@@ -1,0 +1,21 @@
+[package]
+name = "anima-merge-py"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+name = "_anima_merge_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+anima-merge-core = { path = "../core" }
+pyo3 = { version = "0.30", features = ["extension-module"] }
+
+[build-dependencies]
+pyo3-build-config = "0.30"
+
+[features]
+abi3 = ["pyo3/abi3-py312"]
+abi3t = ["pyo3/abi3t-py315"]
