@@ -140,45 +140,46 @@ pub fn load(bytes: &[u8], dtype: DType, start: usize, out: &mut [f64]) {
 
 /// `f64` to `f32` with round-to-odd. A following nearest-even rounding to a
 /// format with at least two fewer mantissa bits is then exact (no double rounding).
+///
+/// Written without branches so that loops over it vectorise, like the two below.
 #[inline(always)]
 fn to_odd_f32(v: f64) -> f32 {
     let f = v as f32;
     let back = f as f64;
     let bits = f.to_bits();
-    let inexact = back != v && !v.is_nan();
-    if inexact && bits & 1 == 0 {
-        // step one unit toward v
-        f32::from_bits(if back.abs() < v.abs() {
-            bits + 1
-        } else {
-            bits - 1
-        })
-    } else {
-        f
-    }
+    // inexact (and not NaN) with an even last bit: step one unit toward v
+    let adjust = (back != v) & !v.is_nan() & (bits & 1 == 0);
+    let step = if back.abs() < v.abs() { 1 } else { u32::MAX };
+    f32::from_bits(bits.wrapping_add(if adjust { step } else { 0 }))
 }
 
 /// Keep finite values finite: anything that would round to infinity becomes the
-/// largest finite value. Returns the value and whether it was clamped.
+/// largest finite value. Returns the value and whether that changed its rounding.
 #[inline(always)]
 fn saturate(v: f64, max: f64, threshold: f64) -> (f64, bool) {
-    if v.is_finite() && v.abs() >= threshold {
-        (max.copysign(v), true)
-    } else if v.is_finite() && v.abs() > max {
-        (max.copysign(v), false)
-    } else {
-        (v, false)
-    }
+    let a = v.abs();
+    let finite = a < f64::INFINITY;
+    let beyond = finite & (a > max);
+    (
+        if beyond { max.copysign(v) } else { v },
+        finite & (a >= threshold),
+    )
 }
 
 #[inline(always)]
 fn encode_bf16(v: f64) -> u16 {
-    if v.is_nan() {
-        return 0x7FC0 | if v.is_sign_negative() { 0x8000 } else { 0 };
-    }
     let x = to_odd_f32(v).to_bits();
-    ((x as u64 + 0x7FFF + ((x >> 16) & 1) as u64) >> 16) as u16
+    let rounded = ((x as u64 + 0x7FFF + ((x >> 16) & 1) as u64) >> 16) as u16;
+    let nan = 0x7FC0 | (((v.to_bits() >> 63) as u16) << 15);
+    if v.is_nan() {
+        nan
+    } else {
+        rounded
+    }
 }
+
+/// Elements converted per step where the conversion goes through a small buffer.
+const BATCH: usize = 512;
 
 /// Round to an 8-bit float.
 fn encode_fp8(v: f64, dtype: DType) -> u8 {
@@ -240,11 +241,15 @@ pub fn store(out: &mut [u8], dtype: DType, values: &mut [f64]) -> u64 {
             }
         }
         DType::F16 => {
-            for (o, &v) in bytemuck::cast_slice_mut::<u8, u16>(out)
-                .iter_mut()
-                .zip(values.iter())
-            {
-                *o = f16::from_f32(to_odd_f32(v)).to_bits();
+            // converting whole slices uses F16C / NEON; one call per value would not
+            let bits: &mut [u16] = bytemuck::cast_slice_mut(out);
+            let mut narrow = [0.0f32; BATCH];
+            for (part, source) in bits.chunks_mut(BATCH).zip(values.chunks(BATCH)) {
+                for (n, &v) in narrow.iter_mut().zip(source) {
+                    *n = to_odd_f32(v);
+                }
+                let halves: &mut [f16] = part.reinterpret_cast_mut();
+                halves.convert_from_f32_slice(&narrow[..source.len()]);
             }
         }
         DType::BF16 => {

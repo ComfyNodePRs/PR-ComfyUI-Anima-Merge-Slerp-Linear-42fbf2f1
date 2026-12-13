@@ -250,21 +250,50 @@ impl Scan {
     }
 }
 
+/// Independent lanes, so that the loop vectorises.
 #[inline(always)]
 fn scan_values(values: &[f64]) -> Scan {
-    let (mut nan, mut inf, mut max_abs) = (0u64, 0u64, 0.0f64);
-    for &v in values {
+    let (mut nan, mut inf, mut max) = ([0u64; LANES], [0u64; LANES], [0.0f64; LANES]);
+    let mut add = |l: usize, v: f64| {
         let a = v.abs();
-        nan += v.is_nan() as u64;
-        inf += (a == f64::INFINITY) as u64;
-        if a < f64::INFINITY && a > max_abs {
-            max_abs = a;
+        nan[l] += v.is_nan() as u64;
+        inf[l] += (a == f64::INFINITY) as u64;
+        let finite = if a < f64::INFINITY { a } else { 0.0 };
+        max[l] = if finite > max[l] { finite } else { max[l] };
+    };
+    let mut blocks = values.chunks_exact(LANES);
+    for block in &mut blocks {
+        for (l, &v) in block.iter().enumerate() {
+            add(l, v);
         }
     }
-    Scan {
-        non_finite: NonFinite { nan, inf },
-        max_abs,
+    for (l, &v) in blocks.remainder().iter().enumerate() {
+        add(l, v);
     }
+    Scan {
+        non_finite: NonFinite {
+            nan: nan.iter().sum(),
+            inf: inf.iter().sum(),
+        },
+        max_abs: max.into_iter().fold(0.0, f64::max),
+    }
+}
+
+/// Sums of squares and the dot product of two buffers scaled by `inv_a`, `inv_b`.
+/// `x` and `y` are zero beyond `len`.
+#[inline(always)]
+fn dot_values(x: &[f64; CHUNK], y: &[f64; CHUNK], len: usize, inv_a: f64, inv_b: f64) -> [f64; 3] {
+    let (mut aa, mut bb, mut ab) = ([0.0f64; LANES], [0.0f64; LANES], [0.0f64; LANES]);
+    // the unused tail of the zero-initialised buffers adds nothing
+    for i in (0..len.next_multiple_of(LANES).min(CHUNK)).step_by(LANES) {
+        for l in 0..LANES {
+            let (p, q) = (x[i + l] * inv_a, y[i + l] * inv_b);
+            aa[l] += p * p;
+            bb[l] += q * q;
+            ab[l] += p * q;
+        }
+    }
+    [aa.iter().sum(), bb.iter().sum(), ab.iter().sum()]
 }
 
 multiversion! {
@@ -280,17 +309,16 @@ multiversion! {
         let (mut x, mut y) = ([0.0f64; CHUNK], [0.0f64; CHUNK]);
         a.load(start, &mut x[..len]);
         b.load(start, &mut y[..len]);
-        let (mut aa, mut bb, mut ab) = ([0.0f64; LANES], [0.0f64; LANES], [0.0f64; LANES]);
-        // the unused tail of the zero-initialised buffers adds nothing
-        for i in (0..len.next_multiple_of(LANES).min(CHUNK)).step_by(LANES) {
-            for l in 0..LANES {
-                let (p, q) = (x[i + l] * inv_a, y[i + l] * inv_b);
-                aa[l] += p * p;
-                bb[l] += q * q;
-                ab[l] += p * q;
-            }
-        }
-        [aa.iter().sum(), bb.iter().sum(), ab.iter().sum()]
+        dot_values(&x, &y, len, inv_a, inv_b)
+    }
+}
+
+multiversion! {
+    fn stats_chunk(a: Sum<'_>, b: Sum<'_>, start: usize, len: usize) -> (Scan, Scan, [f64; 3]) {
+        let (mut x, mut y) = ([0.0f64; CHUNK], [0.0f64; CHUNK]);
+        a.load(start, &mut x[..len]);
+        b.load(start, &mut y[..len]);
+        (scan_values(&x[..len]), scan_values(&y[..len]), dot_values(&x, &y, len, 1.0, 1.0))
     }
 }
 
@@ -383,24 +411,64 @@ fn scale_of(x: f64) -> f64 {
     }
 }
 
+/// What [`plan`] needs to know about the two sides.
+struct Stats {
+    a: Scan,
+    b: Scan,
+    /// Scales the sums below were computed with.
+    scale: (f64, f64),
+    /// `|a/sa|²`, `|b/sb|²`, `(a/sa)·(b/sb)`, if wanted.
+    sums: [f64; 3],
+}
+
+fn add3(total: [f64; 3], part: [f64; 3]) -> [f64; 3] {
+    [total[0] + part[0], total[1] + part[1], total[2] + part[2]]
+}
+
+/// Squares of values from any type but f64 stay far inside f64's range, so one
+/// pass is enough for those. f64 sources are scanned first and then scaled.
+fn stats(a: Sum<'_>, b: Sum<'_>, with_dot: bool) -> Stats {
+    let narrow = |sum: Sum<'_>| sum.terms.iter().all(|t| t.tensor.dtype != DType::F64);
+    let single_pass = with_dot && narrow(a) && narrow(b);
+    if single_pass {
+        let parts: Vec<_> = chunks(a.len())
+            .map(|(s, l)| stats_chunk(a, b, s, l))
+            .collect();
+        let start = (Scan::default(), Scan::default(), [0.0; 3]);
+        let (a, b, sums) = parts
+            .into_iter()
+            .fold(start, |t, p| (t.0.join(p.0), t.1.join(p.1), add3(t.2, p.2)));
+        return Stats {
+            a,
+            b,
+            scale: (1.0, 1.0),
+            sums,
+        };
+    }
+    let (scan_a, scan_b) = (scan(a), scan(b));
+    let scale = (scale_of(scan_a.max_abs), scale_of(scan_b.max_abs));
+    let mut sums = [0.0; 3];
+    if with_dot && !scan_a.non_finite.any() && !scan_b.non_finite.any() {
+        let parts: Vec<[f64; 3]> = chunks(a.len())
+            .map(|(s, l)| dot_chunk(a, b, s, l, 1.0 / scale.0, 1.0 / scale.1))
+            .collect();
+        sums = parts.into_iter().fold(sums, add3);
+    }
+    Stats {
+        a: scan_a,
+        b: scan_b,
+        scale,
+        sums,
+    }
+}
+
 /// Coefficients of the spherical interpolation, or why it cannot be used.
-fn slerp_coefficients(
-    a: Sum<'_>,
-    b: Sum<'_>,
-    scan_a: Scan,
-    scan_b: Scan,
-    ratio: f64,
-) -> Result<(f64, f64), Method> {
-    if scan_a.non_finite.any() || scan_b.non_finite.any() {
+fn slerp_coefficients(found: &Stats, ratio: f64) -> Result<(f64, f64), Method> {
+    if found.a.non_finite.any() || found.b.non_finite.any() {
         return Err(Method::LinearNonFinite);
     }
-    let (sa, sb) = (scale_of(scan_a.max_abs), scale_of(scan_b.max_abs));
-    let parts: Vec<[f64; 3]> = chunks(a.len())
-        .map(|(s, l)| dot_chunk(a, b, s, l, 1.0 / sa, 1.0 / sb))
-        .collect();
-    let [aa, bb, ab] = parts
-        .iter()
-        .fold([0.0; 3], |t, p| [t[0] + p[0], t[1] + p[1], t[2] + p[2]]);
+    let (sa, sb) = found.scale;
+    let [aa, bb, ab] = found.sums;
 
     let (na, nb) = (aa.sqrt(), bb.sqrt());
     if sa * na < MIN_NORM || sb * nb < MIN_NORM {
@@ -452,7 +520,13 @@ pub fn plan(
             "ratio must be a finite number between 0.0 and 1.0, got {ratio}"
         ));
     }
-    let (scan_a, scan_b) = (scan(a), scan(b));
+    let slerp = mode == Mode::Slerp
+        && ratio != 0.0
+        && ratio != 1.0
+        && slerp_eligible
+        && a.len() >= MIN_SLERP_ELEMENTS;
+    let found = stats(a, b, slerp);
+    let (scan_a, scan_b) = (found.a, found.b);
     let report = |method, c1, c2| Report {
         method,
         c1,
@@ -472,10 +546,10 @@ pub fn plan(
     if mode == Mode::Linear {
         return linear(Method::Linear);
     }
-    if !slerp_eligible || a.len() < MIN_SLERP_ELEMENTS {
+    if !slerp {
         return linear(Method::LinearSmall);
     }
-    let (s1, s2) = match slerp_coefficients(a, b, scan_a, scan_b, ratio) {
+    let (s1, s2) = match slerp_coefficients(&found, ratio) {
         Ok(found) => found,
         Err(reason) => return linear(reason),
     };
