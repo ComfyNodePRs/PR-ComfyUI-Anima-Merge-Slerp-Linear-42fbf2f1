@@ -73,7 +73,12 @@ def pgo(python, flavor, target, work, destination):
     shutil.rmtree(profiles, ignore_errors=True)
     profiles.mkdir(parents=True)
 
-    built = cargo_build(python, flavor, target, work / "generate", [f"-Cprofile-generate={profiles}"])
+    flags = [f"-Cprofile-generate={profiles}"]
+    if sys.platform == "win32" and target.startswith("aarch64"):
+        # link.exe's Arm64 branch optimisation pads the name section, and llvm-profdata then
+        # rejects the profile ("symbol name is empty"): https://github.com/llvm/llvm-project/pull/244211
+        flags.append("-Clink-arg=/OPT:NOLBR")
+    built = cargo_build(python, flavor, target, work / "generate", flags)
     instrumented = work / f"instrumented{suffix()}"
     shutil.copy2(built, instrumented)
     run([python, WORKLOAD, instrumented])

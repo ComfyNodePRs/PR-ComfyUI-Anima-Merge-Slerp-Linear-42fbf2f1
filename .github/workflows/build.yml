@@ -181,7 +181,9 @@ jobs:
 
   test:
     name: Test ${{ matrix.platform }}
-    needs: [linux, windows, macos]
+    needs: [check, linux, windows, macos]
+    # report every platform even when one build failed; the commit still needs all of them
+    if: ${{ !cancelled() && needs.check.outputs.needed == 'true' }}
     strategy:
       fail-fast: false
       matrix:
