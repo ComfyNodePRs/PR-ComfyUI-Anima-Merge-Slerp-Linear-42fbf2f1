@@ -1,0 +1,88 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMFYUI_VERSION: v0.48.2
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  rust:
+    name: Rust (format, lint, unit tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --all --check
+        working-directory: rust
+      - run: cargo clippy --locked --workspace --all-targets --features anima-merge-py/abi3 -- -D warnings
+        working-directory: rust
+      - run: cargo test --locked --release -p anima-merge-core
+        working-directory: rust
+
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: "3.12", flavor: abi3, comfyui: true }
+          - { python: "3.15", flavor: abi3, comfyui: false }
+          - { python: "3.15t", flavor: abi3t, comfyui: false }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      - run: cargo build --locked --release -p anima-merge-py --features ${{ matrix.flavor }}
+        working-directory: rust
+        env:
+          PYO3_PYTHON: python
+      - run: pip install pytest
+      - name: Install ComfyUI
+        if: matrix.comfyui
+        run: |
+          git clone --depth 1 --branch "$COMFYUI_VERSION" https://github.com/Comfy-Org/ComfyUI "$RUNNER_TEMP/ComfyUI"
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt"
+          echo "COMFYUI_PATH=$RUNNER_TEMP/ComfyUI" >> "$GITHUB_ENV"
+      - name: Test
+        run: python -m pytest tests -v
+        env:
+          ANIMA_MERGE_CORE: ${{ github.workspace }}/rust/target/release/lib_anima_merge_core.so
+
+  comfyui-master:
+    name: Newest ComfyUI (informational)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: cargo build --locked --release -p anima-merge-py --features abi3
+        working-directory: rust
+        env:
+          PYO3_PYTHON: python
+      - run: |
+          git clone --depth 1 https://github.com/Comfy-Org/ComfyUI "$RUNNER_TEMP/ComfyUI"
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt" pytest
+      - run: python -m pytest tests -q --show-capture=no
+        env:
+          ANIMA_MERGE_CORE: ${{ github.workspace }}/rust/target/release/lib_anima_merge_core.so
+          COMFYUI_PATH: ${{ runner.temp }}/ComfyUI

@@ -1,0 +1,12 @@
+[workspace]
+members = ["core", "py"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+incremental = false
+# keep unwinding: a panic must surface as a Python exception, not abort ComfyUI
+panic = "unwind"

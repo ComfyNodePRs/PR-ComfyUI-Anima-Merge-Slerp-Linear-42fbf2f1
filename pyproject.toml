@@ -1,0 +1,16 @@
+[project]
+name = "comfyui-anima-merge-slerp-linear"
+version = "1.0.0"
+description = "Merge Anima models with Slerp or linear interpolation, with per-block and LLM adapter control. Also works with Cosmos Predict 2 2B."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear"
+
+[tool.comfy]
+PublisherId = "rikunarita7669"
+DisplayName = "ComfyUI Anima Merge (Slerp / Linear)"
+Icon = ""

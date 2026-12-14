@@ -1,0 +1,275 @@
+# Production build of the native core: LTO + PGO on every platform, BOLT on Linux.
+# The tested binaries are committed to bin/ on the branch that changed the sources.
+name: Build binaries
+
+on:
+  push:
+    paths:
+      - "rust/**"
+      - "scripts/build_native.py"
+      - "scripts/pgo_workload.py"
+      - "scripts/build_info.py"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMFYUI_VERSION: v0.48.2
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  check:
+    name: Is a build needed?
+    runs-on: ubuntu-24.04
+    outputs:
+      needed: ${{ steps.check.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        # bin/ records the sources it was built from: merging a branch does not rebuild identical sources
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ] || ! python3 scripts/build_info.py --check; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: PGO build in manylinux_2_28 (old glibc, runs on old distributions)
+        run: |
+          docker run --rm -v "$PWD:/io" -w /io -e PYTHONDONTWRITEBYTECODE=1 \
+            quay.io/pypa/manylinux_2_28_${{ matrix.arch }} bash -euc '
+              curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --component llvm-tools-preview
+              source "$HOME/.cargo/env"
+              /opt/python/cp312-cp312/bin/python scripts/build_native.py --stage pgo \
+                --python /opt/python/cp312-cp312/bin/python --python-t /opt/python/cp315-cp315t/bin/python \
+                --out /io/dist
+            '
+          sudo chown -R "$USER:$USER" .
+      - uses: actions/setup-python@v7
+        id: python-t
+        with:
+          python-version: "3.15t"
+          allow-prereleases: true
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: "3.12"
+      - name: BOLT
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y bolt-19 || sudo apt-get install -qq -y bolt-18
+          python scripts/build_native.py --stage bolt --out dist \
+            --python "${{ steps.python.outputs.python-path }}" --python-t "${{ steps.python-t.outputs.python-path }}"
+      - name: Require no newer glibc than 2.28
+        run: |
+          for binary in dist/*.so; do
+            newest=$(objdump -T "$binary" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
+            echo "$binary needs glibc $newest"
+            [ "$(printf '%s\n2.28\n' "$newest" | sort -V | tail -1)" = 2.28 ]
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-linux-${{ matrix.arch }}
+          path: dist/
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: windows-2025 }
+          - { arch: arm64, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        id: python-t
+        with:
+          python-version: "3.15t"
+          allow-prereleases: true
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install stable --profile minimal --component llvm-tools-preview && rustup default stable
+      - run: >
+          python scripts/build_native.py --out dist
+          --python "${{ steps.python.outputs.python-path }}" --python-t "${{ steps.python-t.outputs.python-path }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-windows-${{ matrix.arch }}
+          path: dist/
+
+  macos-slice:
+    name: macOS ${{ matrix.arch }} slice
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x86_64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        id: python-t
+        with:
+          python-version: "3.15t"
+          allow-prereleases: true
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install stable --profile minimal --component llvm-tools-preview && rustup default stable
+      - run: >
+          python scripts/build_native.py --out dist
+          --python "${{ steps.python.outputs.python-path }}" --python-t "${{ steps.python-t.outputs.python-path }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slice-macos-${{ matrix.arch }}
+          path: dist/
+
+  macos:
+    name: macOS Universal2
+    needs: macos-slice
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: slice-macos-arm64
+          path: arm64
+      - uses: actions/download-artifact@v8
+        with:
+          name: slice-macos-x86_64
+          path: x86_64
+      - run: |
+          mkdir dist
+          for binary in arm64/*.so; do
+            name=$(basename "$binary")
+            lipo -create -output "dist/$name" "$binary" "x86_64/$name"
+            codesign --force --sign - "dist/$name"
+            lipo -info "dist/$name"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-macos-universal2
+          path: dist/
+
+  test:
+    name: Test ${{ matrix.platform }}
+    needs: [check, linux, windows, macos]
+    # report every platform even when one build failed; the commit still needs all of them
+    if: ${{ !cancelled() && needs.check.outputs.needed == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x86_64, runner: ubuntu-24.04, comfyui: true }
+          - { platform: linux-aarch64, runner: ubuntu-24.04-arm, comfyui: true }
+          - { platform: macos-universal2, runner: macos-15, comfyui: true }
+          # torch for Intel Macs ends at 2.2: the core is tested on its own
+          - { platform: macos-universal2, runner: macos-15-intel, comfyui: false }
+          - { platform: windows-x86_64, runner: windows-2025, comfyui: true }
+          # PyPI has no torch for Windows on Arm: the core is tested on its own
+          - { platform: windows-arm64, runner: windows-11-arm, comfyui: false }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: bin-${{ matrix.platform }}
+          path: bin/${{ matrix.platform }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15t"
+          allow-prereleases: true
+      - name: Core tests, free-threaded 3.15 (abi3t)
+        run: |
+          python -m pip install pytest
+          python -m pytest tests/test_core.py -q
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          allow-prereleases: true
+      - name: Core tests, 3.15 (abi3)
+        run: |
+          python -m pip install pytest
+          python -m pytest tests/test_core.py -q
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest
+      - name: Install ComfyUI
+        if: matrix.comfyui
+        run: |
+          git clone --depth 1 --branch "$COMFYUI_VERSION" https://github.com/Comfy-Org/ComfyUI "$RUNNER_TEMP/ComfyUI"
+          if [ "$RUNNER_OS" = macOS ]; then
+            python -m pip install torch torchvision torchaudio
+          else
+            python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          fi
+          python -m pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt"
+          echo "COMFYUI_PATH=$RUNNER_TEMP/ComfyUI" >> "$GITHUB_ENV"
+      - name: Tests, 3.12
+        run: python -m pytest tests -q
+
+  commit:
+    name: Commit bin/
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bin-*
+          path: downloaded
+      - run: |
+          rm -rf bin
+          mkdir bin
+          for directory in downloaded/bin-*; do
+            mv "$directory" "bin/${directory#downloaded/bin-}"
+          done
+          rm -rf downloaded
+          python3 scripts/build_info.py --write
+      - uses: actions/attest-build-provenance@v4
+        continue-on-error: true
+        with:
+          subject-path: "bin/*/_anima_merge_core.*"
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bin
+          git commit -m "build: native binaries for ${GITHUB_SHA::7}"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
