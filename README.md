@@ -83,7 +83,8 @@ chain of merges loses nothing on the way. Patches added after merging, such as L
 | `FP32` | 8 GB |
 | `FP64` | 17 GB |
 
-ComfyUI converts FP64 and FP32 files to its own inference type when loading them. `FP16` has a much
+When loading a file, ComfyUI picks the inference type for your device, so FP64 or FP32 storage does not by
+itself mean FP64 or FP32 sampling. `FP16` has a much
 smaller range than `BF16`; values beyond it are stored as the largest FP16 value and reported.
 
 > ComfyUI's own save node also accepts the merged model, but it stores model1's data type and writes
