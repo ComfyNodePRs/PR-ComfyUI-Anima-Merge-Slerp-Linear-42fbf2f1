@@ -15,8 +15,9 @@ pub use float::{load, store, DType};
 
 use rayon::prelude::*;
 
-/// Elements per parallel work item. Small enough for the scratch buffers to stay in cache.
-const CHUNK: usize = 1 << 13;
+/// Elements per parallel work item. Small enough for the scratch buffers (on the
+/// stack of the leaf functions) to stay in cache.
+const CHUNK: usize = 1 << 12;
 /// Independent accumulators, so that reductions vectorise without reordering.
 const LANES: usize = 8;
 
@@ -206,12 +207,22 @@ macro_rules! multiversion {
             #[inline(always)]
             fn imp($($arg: $ty),*) -> $ret $body
 
+            // Every variant stays a function of its own. These bodies hold large
+            // buffers on the stack; inlined into rayon's recursive splitting they
+            // would take that much stack at every level and overflow it.
+            #[inline(never)]
+            fn baseline($($arg: $ty),*) -> $ret {
+                imp($($arg),*)
+            }
+
             #[cfg(target_arch = "x86_64")]
             {
+                #[inline(never)]
                 #[target_feature(enable = "avx512f,avx512bw,avx512vl,avx2,f16c")]
                 unsafe fn avx512($($arg: $ty),*) -> $ret {
                     imp($($arg),*)
                 }
+                #[inline(never)]
                 #[target_feature(enable = "avx2,f16c")]
                 unsafe fn avx2($($arg: $ty),*) -> $ret {
                     imp($($arg),*)
@@ -230,7 +241,7 @@ macro_rules! multiversion {
                     };
                 }
             }
-            imp($($arg),*)
+            baseline($($arg),*)
         }
     };
 }

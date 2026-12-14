@@ -1,8 +1,11 @@
 """The compiled core on its own. Needs neither torch nor ComfyUI."""
 
 import math
+import os
 import random
 import struct
+import subprocess
+import sys
 from fractions import Fraction
 
 import pytest
@@ -193,3 +196,31 @@ def test_invalid_buffers_are_rejected():
         core.plan_merge([(1.0, four, "f32")], [(1.0, bytearray(8), "f32")], 0.5, "slerp", True, "f32")
     with pytest.raises((ValueError, BufferError, TypeError)):
         core.evaluate_into(bytes(16), "f32", [(1.0, four, "f32")])  # read-only output
+
+
+@pytest.mark.parametrize("threads", ["2", "64"])
+def test_large_tensors_on_many_threads_with_a_small_stack(threads):
+    """Splitting recurses deeper with more cores; its frames must stay small.
+
+    This crashed (stack overflow) on 16+ threads with the LLM adapter's embedding.
+    """
+    program = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from helpers_native import load_core
+core = load_core()
+n = 1 << 23
+a, b, out = (bytearray(bits) * n for bits in (b"\\x80\\x3c", b"\\x00\\x3c", bytes(2)))
+x, y = [(1.0, a, "bf16")], [(1.0, b, "bf16")]
+for mode in ("slerp", "linear"):
+    core.plan_merge(x, y, 0.5, mode, True, "bf16")
+core.plan_merge([(0.5, a, "bf16"), (0.5, b, "bf16")], y, 0.5, "slerp", True, "bf16")
+core.evaluate_into(out, "bf16", [(0.5, a, "bf16"), (0.5, b, "bf16")])
+core.evaluate_into(out, "f16", [(1.0, a, "bf16")])
+core.non_finite(x)
+print("done")
+"""
+    environment = dict(os.environ, RAYON_NUM_THREADS=threads, RUST_MIN_STACK=str(512 * 1024))
+    result = subprocess.run([sys.executable, "-c", program, os.path.dirname(os.path.abspath(__file__))],
+                            env=environment, capture_output=True, text=True, timeout=600)
+    assert result.stdout.strip() == "done", f"exit code {result.returncode}: {result.stderr[-2000:]}"
