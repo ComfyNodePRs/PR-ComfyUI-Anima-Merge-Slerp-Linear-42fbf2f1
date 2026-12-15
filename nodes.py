@@ -169,15 +169,16 @@ class ModelMergeAnima:
                    "Each value is the share of model1: 1.0 keeps model1, 0.0 takes model2.")
     CATEGORY = "model/merging/model specific"
     RETURN_TYPES = ("MODEL",)
+    OUTPUT_TOOLTIPS = ("The merged model.",)
     FUNCTION = "merge"
 
     @classmethod
     def INPUT_TYPES(cls):
         ratio = ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.01})
         return {"required": {
-            "model1": ("MODEL",),
-            "model2": ("MODEL",),
-            "merge_mode": (["slerp", "linear"],),
+            "model1": ("MODEL", {"tooltip": "Kept at value 1.0. Its type is the type of the merged model."}),
+            "model2": ("MODEL", {"tooltip": "Taken at value 0.0."}),
+            "merge_mode": (["slerp", "linear"], {"tooltip": "slerp: interpolate direction and norm per tensor. linear: weighted average."}),
             **{group: ratio for group in GROUPS},
         }}
 
@@ -260,9 +261,9 @@ class ModelMergeAnimaSave:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "model": ("MODEL",),
-                "filename_prefix": ("STRING", {"default": "diffusion_models/anima_merge"}),
-                "save_dtype": (list(SAVE_DTYPES), {"default": "BF16"}),
+                "model": ("MODEL", {"tooltip": "The model to save."}),
+                "filename_prefix": ("STRING", {"default": "diffusion_models/anima_merge", "tooltip": "File name prefix inside the output folder."}),
+                "save_dtype": (list(SAVE_DTYPES), {"default": "BF16", "tooltip": "Number type of the saved file. BF16 is the type of the official Anima models."}),
                 "record_metadata": ("BOOLEAN", {
                     "default": True, "label_on": "ON", "label_off": "OFF",
                     "tooltip": "Write the merge history and the workflow into the file."}),

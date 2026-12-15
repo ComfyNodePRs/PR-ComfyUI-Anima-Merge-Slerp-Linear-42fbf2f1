@@ -1,0 +1,38 @@
+{
+  "ModelMergeAnima": {
+    "description": "用 Slerp 或線性插值合併兩個 Anima（或 Cosmos Predict 2 2B）模型。各數值是 model1 的占比：1.0 保留 model1，0.0 使用 model2。",
+    "inputs": {
+      "model1": {
+        "tooltip": "數值為 1.0 時保留的模型。合併結果沿用它的資料型別。"
+      },
+      "model2": {
+        "tooltip": "數值為 0.0 時使用的模型。"
+      },
+      "merge_mode": {
+        "tooltip": "slerp：逐張量對方向和模長插值。linear：加權平均。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "合併後的模型。"
+      }
+    }
+  },
+  "ModelMergeAnimaSave": {
+    "description": "儲存 Anima 擴散模型。合併後的權重會從來源模型以 float64 重新計算，並只捨入一次到所選型別。",
+    "inputs": {
+      "model": {
+        "tooltip": "要儲存的模型。"
+      },
+      "filename_prefix": {
+        "tooltip": "輸出資料夾內的檔名前綴。"
+      },
+      "save_dtype": {
+        "tooltip": "儲存檔案的數值型別。官方 Anima 模型為 BF16。"
+      },
+      "record_metadata": {
+        "tooltip": "將合併歷史和工作流程寫入檔案。"
+      }
+    }
+  }
+}
