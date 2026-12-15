@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t">
-<title id="t">ComfyUI Anima Merge (Slerp / Linear)</title>
-<!-- PLACEHOLDER: replace this file with the real thumbnail (1280x640). -->
-<rect width="1280" height="640" fill="#12142b"/>
-<text x="640" y="300" text-anchor="middle" font-family="system-ui, sans-serif" font-size="72" font-weight="700" fill="#ffffff">ComfyUI Anima Merge</text>
-<text x="640" y="380" text-anchor="middle" font-family="system-ui, sans-serif" font-size="44" fill="#a9aed6">(Slerp / Linear)</text>
-<text x="640" y="560" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" fill="#a9aed6">placeholder thumbnail</text>
-</svg>
