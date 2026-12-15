@@ -1,8 +1,49 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="2520" height="1080" viewBox="0 0 2520 1080" role="img" aria-labelledby="title desc">
   <title id="title">ComfyUI Anima Merge (Slerp / Linear)</title>
-  <desc id="desc">Transparent 21 by 9 registry banner with a left lockup and a large right-cropped 28-orbit liquid glass atom.</desc>
+  <desc id="desc">Comfy Ink 21 by 9 registry banner with a left lockup and a large right-cropped 28-orbit Plum and Yellow glass atom.</desc>
   <defs>
+    <linearGradient id="glassOrbit" x1="1985" y1="90" x2="2890" y2="970" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F0EFED" stop-opacity="0.16"/>
+      <stop offset="0.32" stop-color="#C2BFB9" stop-opacity="0.5"/>
+      <stop offset="0.61" stop-color="#49378B" stop-opacity="0.84"/>
+      <stop offset="0.82" stop-color="#F0EFED" stop-opacity="0.48"/>
+      <stop offset="1" stop-color="#F0EFED" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="glassFront" x1="1990" y1="390" x2="2910" y2="690" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#49378B" stop-opacity="0.44"/>
+      <stop offset="0.34" stop-color="#F0EFED" stop-opacity="0.96"/>
+      <stop offset="0.7" stop-color="#C2BFB9" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#F2FF59" stop-opacity="0.62"/>
+    </linearGradient>
+    <radialGradient id="nucleusGlass" cx="35%" cy="28%" r="75%">
+      <stop offset="0" stop-color="#F8FFAD"/>
+      <stop offset="0.48" stop-color="#F2FF59"/>
+      <stop offset="1" stop-color="#A9B838"/>
+    </radialGradient>
+    <filter id="glassDepth" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#09060D" flood-opacity="0.62"/>
+    </filter>
+    <linearGradient id="typeGlass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.3"/>
+      <stop offset="0.2" stop-color="#FFFFFF" stop-opacity="0.15"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.055"/>
+      <stop offset="0.76" stop-color="#FFFFFF" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.24"/>
+    </linearGradient>
+    <linearGradient id="typeEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.9"/>
+      <stop offset="0.28" stop-color="#E8E8E8" stop-opacity="0.64"/>
+      <stop offset="0.58" stop-color="#A0A0A0" stop-opacity="0.38"/>
+      <stop offset="0.82" stop-color="#6F6F6F" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#F4F4F4" stop-opacity="0.72"/>
+    </linearGradient>
+    <filter id="typeDepth" x="-3%" y="-12%" width="106%" height="130%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dx="0" dy="2.3" result="typeOffset"/>
+      <feFlood flood-color="#050505" flood-opacity="0.82" result="typeDepthColor"/>
+      <feComposite in="typeDepthColor" in2="typeOffset" operator="in" result="typeExtrusion"/>
+      <feMerge><feMergeNode in="typeExtrusion"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
     <ellipse id="orbit" cx="2460" cy="540" rx="510" ry="156"/>
     <path id="front" d="M 1950 540 A 510 156 0 0 0 2970 540"/>
     <circle id="node" cx="2970" cy="540" r="8.4"/>
@@ -101,22 +142,29 @@
     </g>
   </defs>
 
-  <use href="#orbits" fill="none" stroke="#17252E" stroke-opacity="0.46" stroke-width="7.2"/>
-  <use href="#orbits" fill="none" stroke="#B8C8D1" stroke-opacity="0.72" stroke-width="2.25"/>
-  <use href="#fronts" fill="none" stroke="#14222B" stroke-opacity="0.55" stroke-width="7.5"/>
-  <use href="#fronts" fill="none" stroke="#8EB4C2" stroke-opacity="0.26" stroke-width="4.1" transform="translate(0 1.7)"/>
-  <use href="#fronts" fill="none" stroke="#F0F7FA" stroke-opacity="0.96" stroke-width="2.55"/>
+  <rect data-background="true" width="2520" height="1080" fill="#211927"/>
 
-  <use href="#endpoints" fill="#DCE7EC" stroke="#17252E" stroke-opacity="0.82" stroke-width="3"/>
-  <circle cx="2460" cy="540" r="16.5" fill="#DCE7EC" stroke="#17252E" stroke-opacity="0.86" stroke-width="3.4"/>
-  <circle cx="2460" cy="540" r="5.2" fill="#17252E"/>
+  <use href="#orbits" fill="none" stroke="#0C0810" stroke-opacity="0.88" stroke-width="7.8"/>
+  <use href="#orbits" fill="none" stroke="#49378B" stroke-opacity="0.5" stroke-width="4.8" transform="translate(2.2 2.8)"/>
+  <use href="#orbits" fill="none" stroke="url(#glassOrbit)" stroke-width="2.55"/>
+  <use href="#fronts" fill="none" stroke="#0A070E" stroke-opacity="0.8" stroke-width="8.4"/>
+  <use href="#fronts" fill="none" stroke="#49378B" stroke-opacity="0.6" stroke-width="5.5" transform="translate(2.8 3.4)"/>
+  <use href="#fronts" fill="none" stroke="url(#glassFront)" stroke-width="2.95" filter="url(#glassDepth)"/>
+  <use href="#fronts" fill="none" stroke="#F0EFED" stroke-opacity="0.2" stroke-width="1.2" transform="translate(0 -2.2)"/>
 
-  <path d="M 170 676 H 282" fill="none" stroke="#1A2831" stroke-opacity="0.5" stroke-width="5.8"/>
-  <path d="M 170 676 H 282" fill="none" stroke="#DCE7EC" stroke-opacity="0.9" stroke-width="1.9"/>
-  <circle cx="298" cy="676" r="5.2" fill="#DCE7EC" stroke="#17252E" stroke-width="2"/>
+  <use href="#endpoints" fill="#F0EFED" fill-opacity="0.82" stroke="#49378B" stroke-opacity="0.95" stroke-width="3.1"/>
+  <g fill="#F2FF59" stroke="#211927" stroke-width="2">
+    <use href="#node" transform="rotate(0 2460 540)"/>
+    <use href="#node" transform="rotate(90 2460 540)"/>
+    <use href="#node" transform="rotate(180 2460 540)"/>
+    <use href="#node" transform="rotate(270 2460 540)"/>
+  </g>
+  <circle cx="2460" cy="540" r="18.5" fill="#211927" stroke="#F2FF59" stroke-opacity="0.56" stroke-width="3.5"/>
+  <circle cx="2460" cy="540" r="11" fill="url(#nucleusGlass)"/>
+  <circle cx="2456.5" cy="536.2" r="2.7" fill="#F8FFAD" fill-opacity="0.86"/>
 
-  <g font-family="Inter, Helvetica Neue, Arial, sans-serif" text-rendering="geometricPrecision">
-    <text x="170" y="520" font-size="104" font-weight="600" letter-spacing="-2.8" fill="#D7E2E8" stroke="#1B2932" stroke-opacity="0.88" stroke-width="4.8" paint-order="stroke fill" stroke-linejoin="round">ComfyUI Anima Merge</text>
-    <text x="174" y="622" font-size="64" font-weight="400" letter-spacing="1.5" fill="#C6D3DA" stroke="#1B2932" stroke-opacity="0.82" stroke-width="3.5" paint-order="stroke fill" stroke-linejoin="round">(Slerp / Linear)</text>
+  <g font-family="Inter, Helvetica Neue, Arial, sans-serif" text-rendering="geometricPrecision" filter="url(#typeDepth)">
+    <text x="170" y="520" font-size="104" font-weight="600" letter-spacing="-2.8" fill="url(#typeGlass)" stroke="url(#typeEdge)" stroke-width="2.15" paint-order="stroke fill" stroke-linejoin="round">ComfyUI Anima Merge</text>
+    <text x="174" y="622" font-size="64" font-weight="400" letter-spacing="1.5" fill="url(#typeGlass)" fill-opacity="0.9" stroke="url(#typeEdge)" stroke-width="1.45" paint-order="stroke fill" stroke-linejoin="round">(Slerp / Linear)</text>
   </g>
 </svg>
