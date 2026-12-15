@@ -9,7 +9,6 @@ import sys
 from fractions import Fraction
 
 import pytest
-
 from helpers_native import load_core
 
 core = load_core()
@@ -35,7 +34,7 @@ def pack(values, dtype):
 def unpack(data, dtype):
     data = bytes(data)
     if dtype == "bf16":
-        return [struct.unpack("<f", b"\0\0" + data[i:i + 2])[0] for i in range(0, len(data), 2)]
+        return [struct.unpack("<f", b"\0\0" + data[i : i + 2])[0] for i in range(0, len(data), 2)]
     if dtype in ("e4m3fn", "e5m2"):
         out = bytearray(len(data) * 8)
         core.evaluate_into(out, "f64", [(1.0, bytearray(data), dtype)])
@@ -105,16 +104,16 @@ def test_linear_is_one_rounding_of_the_float64_sum(dtype, ratio):
     a = [nearest(rng.uniform(-3, 3), dtype) for _ in range(5000)]
     b = [nearest(rng.uniform(-3, 3), dtype) for _ in range(5000)]
     got, result = merge(a, b, ratio, "linear", dtype)
-    assert got == [nearest(ratio * x + (1 - ratio) * y, dtype) for x, y in zip(a, b)]
+    assert got == [nearest(ratio * x + (1 - ratio) * y, dtype) for x, y in zip(a, b, strict=False)]
     assert result[1:3] == (ratio, 1 - ratio)
 
 
 def slerp_reference(a, b, ratio):
     norm_a, norm_b = math.sqrt(math.fsum(x * x for x in a)), math.sqrt(math.fsum(y * y for y in b))
-    theta = math.acos(math.fsum(x / norm_a * (y / norm_b) for x, y in zip(a, b)))
+    theta = math.acos(math.fsum(x / norm_a * (y / norm_b) for x, y in zip(a, b, strict=False)))
     w1, w2 = math.sin(ratio * theta) / math.sin(theta), math.sin((1 - ratio) * theta) / math.sin(theta)
     norm = ratio * norm_a + (1 - ratio) * norm_b
-    return [(w1 * x / norm_a + w2 * y / norm_b) * norm for x, y in zip(a, b)]
+    return [(w1 * x / norm_a + w2 * y / norm_b) * norm for x, y in zip(a, b, strict=False)]
 
 
 @pytest.mark.parametrize("ratio", [0.01, 0.3, 0.5, 0.99])
@@ -154,13 +153,16 @@ def test_slerp_between_hugely_different_magnitudes():
     assert all(math.isfinite(v) for v in got)
 
 
-@pytest.mark.parametrize("a, b, method", [
-    ([0.0] * 128, [0.02] * 128, "linear_zero_norm"),
-    ([0.02] * 128, [0.02] * 128, "linear_parallel"),
-    ([0.02] * 128, [-0.02] * 128, "linear_parallel"),
-    ([0.02] * 63, [0.01] * 63, "linear_small"),
-    ([math.nan] + [0.02] * 127, [0.01] * 128, "linear_non_finite"),
-])
+@pytest.mark.parametrize(
+    "a, b, method",
+    [
+        ([0.0] * 128, [0.02] * 128, "linear_zero_norm"),
+        ([0.02] * 128, [0.02] * 128, "linear_parallel"),
+        ([0.02] * 128, [-0.02] * 128, "linear_parallel"),
+        ([0.02] * 63, [0.01] * 63, "linear_small"),
+        ([math.nan] + [0.02] * 127, [0.01] * 128, "linear_non_finite"),
+    ],
+)
 def test_slerp_fallbacks(a, b, method):
     _, result = merge(a, b, 0.5)
     assert result[0] == method
@@ -221,6 +223,12 @@ core.non_finite(x)
 print("done")
 """
     environment = dict(os.environ, RAYON_NUM_THREADS=threads, RUST_MIN_STACK=str(512 * 1024))
-    result = subprocess.run([sys.executable, "-c", program, os.path.dirname(os.path.abspath(__file__))],
-                            env=environment, capture_output=True, text=True, timeout=600)
+    result = subprocess.run(
+        [sys.executable, "-c", program, os.path.dirname(os.path.abspath(__file__))],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=600,
+        check=False,
+    )
     assert result.stdout.strip() == "done", f"exit code {result.returncode}: {result.stderr[-2000:]}"

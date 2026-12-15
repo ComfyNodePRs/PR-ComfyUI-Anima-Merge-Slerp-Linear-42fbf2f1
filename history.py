@@ -13,8 +13,10 @@ import os
 import struct
 import uuid
 
+from .native import VERSION
+
 FORMAT = 1
-TOOL = "comfyui-anima-merge-slerp-linear 1.0.0"
+TOOL = f"comfyui-anima-merge-slerp-linear {VERSION}"
 RECORD_KEY = "anima_merge.record"
 HISTORY_KEY = "anima_merge.history"
 DATA_HASH_KEY = "anima_merge.data_sha256"
@@ -31,6 +33,7 @@ class Source:
         self.label = label
         self.stamp = _stamp(path)
         self.token = uuid.uuid4().hex[:16]
+        self.differs = False  # the file does not hold the weights that were merged
 
 
 class Merge:
@@ -44,9 +47,10 @@ class Merge:
 class Modified:
     """Patches another node added after ``base`` (LoRA, block weights, ...)."""
 
-    def __init__(self, base, tensors):
+    def __init__(self, base, tensors, digest):
         self.base = base
-        self.tensors = tensors
+        self.tensors = tensors  # how many weights were changed
+        self.digest = digest  # () -> hash of the patches, only needed when recording
 
 
 def source_of(patcher):
@@ -109,13 +113,30 @@ def add_record(records, identifier, record):
     return identifier
 
 
+def _valid_record(record):
+    """Whether a record read from a file has the shape the rest of this module expects."""
+    if not isinstance(record, dict) or not isinstance(record.get("type"), str):
+        return False
+    files = record.get("files", [])
+    if not isinstance(files, list) or not all(isinstance(name, str) for name in files):
+        return False
+    if not all(isinstance(record[key], str) for key in ("of", "model1", "model2") if key in record):
+        return False
+    share = record.get("share", {})
+    return isinstance(share, dict) and all(isinstance(value, (int, float)) for value in share.values())
+
+
 def _load_records(header):
+    """``(head, records)`` of the history in a file, None if there is none or it is damaged."""
     try:
         record = json.loads(header["__metadata__"][RECORD_KEY])
         if record["format"] != FORMAT or record["head"] not in record["nodes"]:
             return None
+        if not all(_valid_record(node) for node in record["nodes"].values()):
+            logging.warning("[Anima Merge] a damaged merge history was ignored")
+            return None
         return record["head"], dict(record["nodes"])
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
         return None
 
 
@@ -123,6 +144,8 @@ def _resolve_source(node, records):
     if not node.path or node.stamp is None:
         return add_record(records, f"u:{node.token}", {"type": "unknown", "model": node.label})
     name = os.path.basename(node.path)
+    if node.differs:
+        return add_record(records, f"u:{node.token}", {"type": "unknown", "model": node.label, "files": [name]})
     if _stamp(node.path) != node.stamp:
         logging.warning("[Anima Merge] %s changed after it was loaded; its history is not recorded", name)
         return add_record(records, f"u:{node.token}", {"type": "unknown", "model": node.label, "files": [name]})
@@ -139,8 +162,9 @@ def _resolve_source(node, records):
     stored = header["__metadata__"].get(DATA_HASH_KEY)
     if stored and stored != data:
         # the weights were rewritten by a tool that kept our metadata
-        return add_record(records, _identifier("e", head, data),
-                          {"type": "edited", "of": head, "sha256": whole, "files": [name]})
+        return add_record(
+            records, _identifier("e", head, data), {"type": "edited", "of": head, "sha256": whole, "files": [name]}
+        )
     add_record(records, head, {"files": [name]})
     return head
 
@@ -154,23 +178,36 @@ def resolve(node, records, seen=None):
         identifier = _resolve_source(node, records)
     elif isinstance(node, Modified):
         base = resolve(node.base, records, seen)
-        identifier = add_record(records, _identifier("x", base, node.tensors),
-                                {"type": "modified", "of": base, "tensors": node.tensors})
+        identifier = add_record(
+            records,
+            _identifier("x", base, node.tensors, node.digest()),
+            {"type": "modified", "of": base, "tensors": node.tensors},
+        )
     else:
         first = resolve(node.model1, records, seen)
         second = resolve(node.model2, records, seen)
         identifier = add_record(
-            records, _identifier("m", node.mode, first, second, node.share),
-            {"type": "merge", "mode": node.mode, "model1": first, "model2": second, "share": node.share})
+            records,
+            _identifier("m", node.mode, first, second, node.share),
+            {"type": "merge", "mode": node.mode, "model1": first, "model2": second, "share": node.share},
+        )
     seen[id(node)] = identifier
     return identifier
 
 
 def add_save(records, head, dtype, filename):
-    return add_record(records, _identifier("s", head, dtype), {
-        "type": "save", "of": head, "dtype": dtype, "tool": TOOL, "files": [filename],
-        "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
-    })
+    return add_record(
+        records,
+        _identifier("s", head, dtype),
+        {
+            "type": "save",
+            "of": head,
+            "dtype": dtype,
+            "tool": TOOL,
+            "files": [filename],
+            "date": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d"),
+        },
+    )
 
 
 def _model_order(item):
@@ -231,17 +268,25 @@ def _line(identifier, record):
     if kind == "file":
         return f"[{identifier}] model file {files}\n    sha256 {record.get('sha256')}"
     if kind == "merge":
-        return (f"[{identifier}] {record.get('mode')} merge of model1 [{record.get('model1')}] "
-                f"and model2 [{record.get('model2')}]\n    model1 share: {describe_share(record.get('share', {}))}")
+        return (
+            f"[{identifier}] {record.get('mode')} merge of model1 [{record.get('model1')}] "
+            f"and model2 [{record.get('model2')}]\n    model1 share: {describe_share(record.get('share', {}))}"
+        )
     if kind == "save":
-        return (f"[{identifier}] saved as {record.get('dtype')} from [{record.get('of')}] "
-                f"on {record.get('date')}\n    file: {files}")
+        return (
+            f"[{identifier}] saved as {record.get('dtype')} from [{record.get('of')}] "
+            f"on {record.get('date')}\n    file: {files}"
+        )
     if kind == "modified":
-        return (f"[{identifier}] [{record.get('of')}] with {record.get('tensors')} tensors changed "
-                "by other nodes (LoRA etc.)")
+        return (
+            f"[{identifier}] [{record.get('of')}] with {record.get('tensors')} tensors changed "
+            "by other nodes (LoRA etc.)"
+        )
     if kind == "edited":
-        return (f"[{identifier}] {files}: weights of [{record.get('of')}] rewritten by another tool\n"
-                f"    sha256 {record.get('sha256')}")
+        return (
+            f"[{identifier}] {files}: weights of [{record.get('of')}] rewritten by another tool\n"
+            f"    sha256 {record.get('sha256')}"
+        )
     return f"[{identifier}] model of unknown origin ({record.get('model', '?')}) {files}".rstrip()
 
 
@@ -249,9 +294,13 @@ def metadata(records, head):
     """The two metadata entries describing how ``head`` was made."""
     order = _ordered(records, head)
     text = "\n".join(
-        ["Anima merge history, oldest first.",
-         '"model1 share" is the weight of model1: 1 keeps model1, 0 takes model2.', ""]
+        [
+            "Anima merge history, oldest first.",
+            '"model1 share" is the weight of model1: 1 keeps model1, 0 takes model2.',
+            "",
+        ]
         + [_line(identifier, records[identifier]) for identifier in order]
-        + ["", f"This file: [{head}]"])
+        + ["", f"This file: [{head}]"]
+    )
     record = {"format": FORMAT, "head": head, "nodes": {identifier: records[identifier] for identifier in order}}
     return {HISTORY_KEY: text, RECORD_KEY: json.dumps(record, separators=(",", ":"), sort_keys=True)}

@@ -1,0 +1,38 @@
+{
+  "ModelMergeAnima": {
+    "description": "Anima（または Cosmos Predict 2 2B）の2つのモデルを、Slerp か線形補間でマージします。各値は model1 の割合で、1.0 なら model1、0.0 なら model2 になります。",
+    "inputs": {
+      "model1": {
+        "tooltip": "値が 1.0 のときに残るモデル。マージ結果の型はこのモデルに合わせます。"
+      },
+      "model2": {
+        "tooltip": "値が 0.0 のときに使うモデル。"
+      },
+      "merge_mode": {
+        "tooltip": "slerp: テンソルごとに向きと大きさを補間します。linear: 加重平均です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "マージしたモデル。"
+      }
+    }
+  },
+  "ModelMergeAnimaSave": {
+    "description": "Anima の拡散モデルを保存します。マージした重みは元のモデルから float64 で再計算し、選んだ型へ一度だけ丸めます。",
+    "inputs": {
+      "model": {
+        "tooltip": "保存するモデル。"
+      },
+      "filename_prefix": {
+        "tooltip": "出力フォルダ内のファイル名の接頭辞。"
+      },
+      "save_dtype": {
+        "tooltip": "保存するファイルの数値型。公式の Anima は BF16 です。"
+      },
+      "record_metadata": {
+        "tooltip": "マージ履歴とワークフローをファイルに書き込みます。"
+      }
+    }
+  }
+}

@@ -5,9 +5,11 @@ evaluated at any time in float64 from the original weights and rounded exactly
 once, however many merges produced it.
 """
 
-import torch
+import hashlib
+import os
 
 import comfy.lora
+import torch
 from comfy.model_patcher import get_key_weight
 from comfy.weight_adapter import WeightAdapterBase
 
@@ -45,17 +47,46 @@ def as_buffer(tensor):
 
 
 class Raw:
-    """A tensor exactly as the model holds it."""
+    """A floating point tensor of one source model.
 
-    def __init__(self, tensor):
-        self.tensor = tensor
-        self.ident = ("raw", id(tensor))
+    ``memory`` is what the model holds. ``original`` is the more precise tensor
+    of its file, when ComfyUI converted the weight while loading it.
+    """
+
+    def __init__(self, memory):
+        self.memory = memory
+        self.original = None
+        self.file = None
+        self.label = None
+        self.unverified = None  # name of the source, when its file could not be used
+        self.ident = ("raw", id(memory))
+
+    @property
+    def tensor(self):
+        if self.original is None:
+            return self.memory
+        if self.file.unchanged():
+            return self.original
+        self.unverified = self.label
+        return self.memory
 
     def load(self):
         tensor = on_cpu(self.tensor)
         if tensor.dtype not in DTYPE_NAMES:
             tensor = tensor.to(torch.float64)
         return tensor
+
+
+def exact_dequantize(tensor):
+    """``values * scale`` in float64 for quantized layouts that are a plain product, else None."""
+    values = getattr(tensor, "_qdata", None)
+    scale = getattr(getattr(tensor, "_params", None), "scale", None)
+    if values is None or scale is None:
+        return None
+    try:
+        return on_cpu(values).to(torch.float64) * on_cpu(scale).to(torch.float64)
+    except (RuntimeError, TypeError):
+        return None
 
 
 class Dequantized:
@@ -70,6 +101,14 @@ class Dequantized:
         # the same steps ComfyUI's own patching performs
         value = on_cpu(self.tensor).to(torch.float32, copy=True)
         value = self.convert(value, inplace=True)
+        # ComfyUI multiplies in float32; redo it in float64 if that is all the layout does
+        exact = exact_dequantize(self.tensor)
+        if (
+            exact is not None
+            and exact.shape == value.shape
+            and torch.equal(exact.to(torch.float32).to(value.dtype), value)
+        ):
+            return exact
         return value if value.dtype in DTYPE_NAMES else value.to(torch.float32)
 
 
@@ -87,8 +126,11 @@ class Patched:
         return comfy.lora.calculate_weight(self.patches, value, self.key, intermediate_dtype=torch.float64)
 
 
-def source(patcher, key):
-    """``(raw weight, leaf)`` of the unpatched weight ``key``."""
+def source(patcher, key, file=None, label=None):
+    """``(raw weight, leaf)`` of the unpatched weight ``key``.
+
+    With ``label`` set, the weight is matched against ``file`` (see originals.py).
+    """
     weight, _, convert = get_key_weight(patcher.model, key)
     backup = patcher.backup.get(key)
     if backup is not None:
@@ -101,7 +143,27 @@ def source(patcher, key):
         return weight, Dequantized(weight, convert or (lambda value, **_: value.dequantize()))
     if convert is not None and convert(weight, inplace=False) is not weight:
         return weight, Dequantized(weight, convert)
-    return weight, Raw(weight)
+    leaf = Raw(weight)
+    if label is not None and weight.is_floating_point():
+        loaded = on_cpu(weight.detach())
+        original = None if file is None else file.original(key.removeprefix("diffusion_model."), loaded)
+        leaf.label = label
+        if original is None:
+            leaf.unverified = label
+        elif original is not loaded:
+            leaf.original, leaf.file = original, file
+    return weight, leaf
+
+
+def unverified(terms):
+    """For each weight in ``terms`` that could not be matched to its file, the source's name."""
+    for _, leaf in terms:
+        if isinstance(leaf, Patched):
+            yield from unverified(leaf.base)
+        elif isinstance(leaf, Raw):
+            leaf.tensor  # noqa: B018 - notices a file that changed since it was matched
+            if leaf.unverified:
+                yield leaf.unverified
 
 
 def specs(terms):
@@ -149,9 +211,10 @@ class MergedWeight(WeightAdapterBase):
 
     name = "anima_merge"
 
-    def __init__(self, terms, dtype):
+    def __init__(self, terms, dtype, linear=None):
         self.terms = terms
         self.dtype = dtype
+        self.linear = linear  # the linear merge of the same inputs, if ``terms`` is a Slerp
         self.weights = ()
         self.loaded_keys = set()
         self._value = None
@@ -159,13 +222,72 @@ class MergedWeight(WeightAdapterBase):
     def value(self):
         if self._value is None:
             coefficient, leaf = self.terms[0]
-            if len(self.terms) == 1 and coefficient == 1.0 and isinstance(leaf, Raw) and leaf.tensor.dtype == self.dtype:
+            if (
+                len(self.terms) == 1
+                and coefficient == 1.0
+                and isinstance(leaf, Raw)
+                and leaf.tensor.dtype == self.dtype
+            ):
                 self._value = on_cpu(leaf.tensor)
             else:
                 self._value = materialize(self.terms, self.dtype)[0]
         return self._value
 
-    def calculate_weight(self, weight, key, strength, strength_model, offset, function,
-                         intermediate_dtype=torch.float32, original_weight=None):
-        weight.copy_(self.value())
-        return weight
+    def calculate_weight(
+        self,
+        weight,
+        key,
+        strength,
+        strength_model,
+        offset,
+        function,
+        intermediate_dtype=torch.float32,
+        original_weight=None,
+    ):
+        # float64 is asked for by our own saving (another node merged this model):
+        # answer with the exact value, not with the rounded in-memory one
+        value = materialize(self.terms, torch.float64)[0] if weight.dtype == torch.float64 else self.value()
+        dtype = weight.dtype
+        if value.dtype not in (torch.float8_e4m3fn, torch.float8_e5m2):
+            # never hand a result on in less precision than it has (ComfyUI may compute in fp16)
+            dtype = torch.promote_types(dtype, value.dtype)
+        return value.to(weight.device, dtype, copy=True)
+
+
+def digest(changes):
+    """A hash of the patches in ``changes``: the same LoRA gives the same value."""
+    result = hashlib.sha256()
+
+    def feed(item):
+        if isinstance(item, MergedWeight):
+            feed(item.terms)
+        elif isinstance(item, Patched):
+            feed(item.base)
+            feed(item.patches)
+        elif isinstance(item, (Raw, Dequantized)):
+            feed(item.tensor)
+        elif isinstance(item, torch.Tensor):
+            value = on_cpu(item.dequantize() if is_quantized(item) else item.detach())
+            result.update(f"T{value.dtype}{tuple(value.shape)}".encode())
+            result.update(as_buffer(value))
+        elif isinstance(item, WeightAdapterBase):
+            feed(type(item).__name__)
+            feed(item.weights)
+        elif isinstance(item, (list, tuple)):
+            result.update(b"[")
+            for element in item:
+                feed(element)
+            result.update(b"]")
+        elif isinstance(item, dict):
+            for key in sorted(item, key=str):
+                feed(str(key))
+                feed(item[key])
+        elif item is None or isinstance(item, (bool, int, float, str)):
+            result.update(f"{item!r};".encode())
+        elif callable(item):
+            result.update(getattr(item, "__qualname__", type(item).__name__).encode())
+        else:
+            result.update(os.urandom(16))  # unknown content is never treated as identical
+
+    feed(changes)
+    return result.hexdigest()

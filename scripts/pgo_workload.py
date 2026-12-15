@@ -36,16 +36,25 @@ def weights(core, seed, dtype):
 def main(path):
     core = load(path)
     # (source types, output type, repetitions): bf16 is what Anima is distributed in
-    plans = [(("bf16", "bf16"), "bf16", 12), (("f32", "f32"), "f32", 3), (("bf16", "f32"), "bf16", 3),
-             (("f16", "f16"), "f16", 3), (("bf16", "bf16"), "f32", 2), (("bf16", "bf16"), "f64", 1),
-             (("e4m3fn", "e4m3fn"), "bf16", 1), (("e5m2", "bf16"), "f16", 1), (("f64", "f64"), "f64", 1)]
+    plans = [
+        (("bf16", "bf16"), "bf16", 12),
+        (("f32", "f32"), "f32", 3),
+        (("bf16", "f32"), "bf16", 3),
+        (("f16", "f16"), "f16", 3),
+        (("bf16", "bf16"), "f32", 2),
+        (("bf16", "bf16"), "f64", 1),
+        (("e4m3fn", "e4m3fn"), "bf16", 1),
+        (("e5m2", "bf16"), "f16", 1),
+        (("f64", "f64"), "f64", 1),
+    ]
     for (type1, type2), target, repetitions in plans:
         a, b = weights(core, 1, type1), weights(core, 2, type2)
         out = bytearray(ELEMENTS * SIZE[target])
         for index in range(repetitions):
             for mode in ("slerp", "linear"):
-                result = core.plan_merge([(1.0, a, type1)], [(1.0, b, type2)], 0.3 + index % 3 * 0.2,
-                                         mode, True, target)
+                result = core.plan_merge(
+                    [(1.0, a, type1)], [(1.0, b, type2)], 0.3 + index % 3 * 0.2, mode, True, target
+                )
                 core.evaluate_into(out, target, [(result[1], a, type1), (result[2], b, type2)])
         core.non_finite([(1.0, a, type1)])
         core.evaluate_into(out, target, [(1.0, a, type1)])
@@ -54,7 +63,7 @@ def main(path):
     out = bytearray(2 * 4096)
     for index in range(600):
         start = 2 * 4096 * (index % 100)
-        x, y = a[start:start + 2 * 4096], b[start:start + 2 * 4096]
+        x, y = a[start : start + 2 * 4096], b[start : start + 2 * 4096]
         result = core.plan_merge([(1.0, x, "bf16")], [(1.0, y, "bf16")], 0.5, "slerp", True, "bf16")
         core.evaluate_into(out, "bf16", [(result[1], x, "bf16"), (result[2], y, "bf16")])
 

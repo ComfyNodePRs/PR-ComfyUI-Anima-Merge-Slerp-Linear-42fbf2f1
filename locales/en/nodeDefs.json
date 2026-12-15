@@ -1,0 +1,38 @@
+{
+  "ModelMergeAnima": {
+    "description": "Merge two Anima (or Cosmos Predict 2 2B) models with Slerp or linear interpolation. Each value is the share of model1: 1.0 keeps model1, 0.0 takes model2.",
+    "inputs": {
+      "model1": {
+        "tooltip": "Kept at value 1.0. Its type is the type of the merged model."
+      },
+      "model2": {
+        "tooltip": "Taken at value 0.0."
+      },
+      "merge_mode": {
+        "tooltip": "slerp: interpolate direction and norm per tensor. linear: weighted average."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "The merged model."
+      }
+    }
+  },
+  "ModelMergeAnimaSave": {
+    "description": "Save an Anima diffusion model. Merged weights are recomputed in float64 from the source models and rounded once to the chosen type.",
+    "inputs": {
+      "model": {
+        "tooltip": "The model to save."
+      },
+      "filename_prefix": {
+        "tooltip": "File name prefix inside the output folder."
+      },
+      "save_dtype": {
+        "tooltip": "Number type of the saved file. BF16 is the type of the official Anima models."
+      },
+      "record_metadata": {
+        "tooltip": "Write the merge history and the workflow into the file."
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "gitignore": true,
+  // line length is not limited: translated prose has no word boundaries to wrap at
+  // inline HTML is used for the centred header of the READMEs
+  "config": { "MD013": false, "MD033": false, "MD041": false },
+}
