@@ -13,8 +13,10 @@ import os
 import struct
 import uuid
 
+from .native import VERSION
+
 FORMAT = 1
-TOOL = "comfyui-anima-merge-slerp-linear 1.0.0"
+TOOL = f"comfyui-anima-merge-slerp-linear {VERSION}"
 RECORD_KEY = "anima_merge.record"
 HISTORY_KEY = "anima_merge.history"
 DATA_HASH_KEY = "anima_merge.data_sha256"
@@ -31,6 +33,7 @@ class Source:
         self.label = label
         self.stamp = _stamp(path)
         self.token = uuid.uuid4().hex[:16]
+        self.differs = False  # the file does not hold the weights that were merged
 
 
 class Merge:
@@ -44,9 +47,10 @@ class Merge:
 class Modified:
     """Patches another node added after ``base`` (LoRA, block weights, ...)."""
 
-    def __init__(self, base, tensors):
+    def __init__(self, base, tensors, digest):
         self.base = base
-        self.tensors = tensors
+        self.tensors = tensors  # how many weights were changed
+        self.digest = digest  # () -> hash of the patches, only needed when recording
 
 
 def source_of(patcher):
@@ -109,13 +113,30 @@ def add_record(records, identifier, record):
     return identifier
 
 
+def _valid_record(record):
+    """Whether a record read from a file has the shape the rest of this module expects."""
+    if not isinstance(record, dict) or not isinstance(record.get("type"), str):
+        return False
+    files = record.get("files", [])
+    if not isinstance(files, list) or not all(isinstance(name, str) for name in files):
+        return False
+    if not all(isinstance(record[key], str) for key in ("of", "model1", "model2") if key in record):
+        return False
+    share = record.get("share", {})
+    return isinstance(share, dict) and all(isinstance(value, (int, float)) for value in share.values())
+
+
 def _load_records(header):
+    """``(head, records)`` of the history in a file, None if there is none or it is damaged."""
     try:
         record = json.loads(header["__metadata__"][RECORD_KEY])
         if record["format"] != FORMAT or record["head"] not in record["nodes"]:
             return None
+        if not all(_valid_record(node) for node in record["nodes"].values()):
+            logging.warning("[Anima Merge] a damaged merge history was ignored")
+            return None
         return record["head"], dict(record["nodes"])
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
         return None
 
 
@@ -123,6 +144,8 @@ def _resolve_source(node, records):
     if not node.path or node.stamp is None:
         return add_record(records, f"u:{node.token}", {"type": "unknown", "model": node.label})
     name = os.path.basename(node.path)
+    if node.differs:
+        return add_record(records, f"u:{node.token}", {"type": "unknown", "model": node.label, "files": [name]})
     if _stamp(node.path) != node.stamp:
         logging.warning("[Anima Merge] %s changed after it was loaded; its history is not recorded", name)
         return add_record(records, f"u:{node.token}", {"type": "unknown", "model": node.label, "files": [name]})
@@ -154,7 +177,7 @@ def resolve(node, records, seen=None):
         identifier = _resolve_source(node, records)
     elif isinstance(node, Modified):
         base = resolve(node.base, records, seen)
-        identifier = add_record(records, _identifier("x", base, node.tensors),
+        identifier = add_record(records, _identifier("x", base, node.tensors, node.digest()),
                                 {"type": "modified", "of": base, "tensors": node.tensors})
     else:
         first = resolve(node.model1, records, seen)

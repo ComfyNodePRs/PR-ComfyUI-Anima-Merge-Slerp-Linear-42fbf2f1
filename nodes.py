@@ -13,7 +13,7 @@ import comfy.utils
 import folder_paths
 from comfy.cli_args import args
 
-from . import history, tensors, writer
+from . import history, originals, tensors, writer
 from .native import core
 
 PREFIX = "diffusion_model."
@@ -52,6 +52,10 @@ class Model:
 
     def __init__(self, patcher):
         self.patcher = patcher
+        path = history.source_of(patcher).path
+        file = originals.SourceFile(path) if path else None
+        self.label = os.path.basename(path) if path else "a model that was not loaded from a file"
+        self.file_readable = file is not None and file.readable
         self.recipe = patcher.get_attachment(ATTACHMENT)
         state = patcher.model_state_dict(filter_prefix=PREFIX)
         self.weights, self.leaves, self.buffers = {}, {}, {}
@@ -60,7 +64,7 @@ class Model:
                 self.buffers[key] = state[key]
                 continue
             try:
-                weight, leaf = tensors.source(patcher, key)
+                weight, leaf = tensors.source(patcher, key, file, self.label)
             except AttributeError:
                 self.buffers[key] = state[key]
                 continue
@@ -70,7 +74,7 @@ class Model:
                 self.buffers[key] = weight
         for key in quantization_extras(self.buffers, self.weights):
             del self.buffers[key]
-        self.modified = 0
+        self.changes = {}  # key -> patches another node added
 
     def terms(self, key):
         """``key`` as it currently is, expressed in source tensors."""
@@ -83,13 +87,28 @@ class Model:
                     terms, patches = merged.terms, patches[index + 1:]
                     break
         if patches:
-            self.modified += 1
+            self.changes[key] = patches
             return ((1.0, tensors.Patched(terms, patches, key)),)
         return terms
 
+    def linear_fallback(self, key, terms):
+        """The linear merge to use if the Slerp ``terms`` do not fit the saved type."""
+        merged = self.recipe.weights.get(key) if self.recipe else None
+        return merged.linear if merged is not None and terms is merged.terms else None
+
     def origin(self):
-        node = self.recipe.origin if self.recipe else history.source_of(self.patcher)
-        return history.Modified(node, self.modified) if self.modified else node
+        if self.recipe:
+            node = self.recipe.origin
+        else:
+            node = history.source_of(self.patcher)
+            # a readable file whose weights are not the ones in memory is not this model
+            node.differs = self.file_readable and any(
+                getattr(leaf, "unverified", None) for leaf in self.leaves.values()
+            )
+        if not self.changes:
+            return node
+        changes = dict(self.changes)
+        return history.Modified(node, len(changes), lambda: tensors.digest(changes))
 
 
 def check_compatible(model1, model2):
@@ -175,6 +194,7 @@ class ModelMergeAnima:
         merged = model1.clone()
         weights = dict(first.recipe.weights) if first.recipe else {}
         methods, bad1, bad2 = Counter(), {}, {}
+        unmatched1, unmatched2 = Counter(), Counter()
         patches = {}
         progress = comfy.utils.ProgressBar(len(first.weights))
 
@@ -187,6 +207,8 @@ class ModelMergeAnima:
 
             dtype = merged_dtype(first.weights[key])
             specs1, specs2 = tensors.specs(terms1), tensors.specs(terms2)
+            unmatched1.update(set(tensors.unverified(terms1)))
+            unmatched2.update(set(tensors.unverified(terms2)))
             method, c1, c2, nan1, inf1, nan2, inf2 = native.plan_merge(
                 specs1, specs2, float(ratio), merge_mode, len(first.weights[key].shape) > 1,
                 tensors.DTYPE_NAMES[dtype])
@@ -198,7 +220,10 @@ class ModelMergeAnima:
             if method == "linear_overflow":
                 logging.warning("%s %s: the Slerp result does not fit in %s, used linear interpolation", TAG, name, dtype)
             if method != "copy_model1":  # model1's weight stays as it is
-                patches[key] = weights[key] = tensors.MergedWeight(tensors.combine(terms1, terms2, c1, c2), dtype)
+                linear = tensors.combine(terms1, terms2, ratio, 1.0 - ratio) if method == "slerp" else None
+                patches[key] = weights[key] = tensors.MergedWeight(
+                    tensors.combine(terms1, terms2, c1, c2), dtype, linear
+                )
             progress.update(1)
 
         # one call: add_patches walks the whole model every time
@@ -208,6 +233,9 @@ class ModelMergeAnima:
 
         warn_non_finite("model1", bad1)
         warn_non_finite("model2", bad2)
+        for label, counts in (("model1", unmatched1), ("model2", unmatched2)):
+            if counts:
+                logging.warning("%s %s: %s", TAG, label, describe_unmatched(counts))
         origin = history.Merge(merge_mode, ratios, first.origin(), second.origin())
         merged.set_attachments(ATTACHMENT, Recipe(weights, origin))
         logging.info("%s merged %d tensors: %s", TAG, len(first.weights),
@@ -260,13 +288,25 @@ class ModelMergeAnimaSave:
         if len(names) != len(keys):
             raise RuntimeError(f"{TAG} this ComfyUI version renames weights in an unsupported way")
 
-        non_finite, saturated = {}, Counter()
+        non_finite, saturated, unmatched = {}, Counter(), Counter()
         progress = comfy.utils.ProgressBar(len(keys))
 
-        def weight(key, terms):
+        def weight(key, terms, linear):
             def produce():
                 comfy.model_management.throw_exception_if_processing_interrupted()
                 out, nan, inf, clamped = tensors.materialize(terms, dtype)
+                if clamped and linear:
+                    # the Slerp result does not fit the saved type: the linear one may
+                    other = tensors.materialize(linear, dtype)
+                    if other[3] < clamped:
+                        out, nan, inf, clamped = other
+                        logging.warning(
+                            "%s %s: the Slerp result does not fit in %s, saved the linear interpolation",
+                            TAG,
+                            names[key],
+                            save_dtype,
+                        )
+                unmatched.update(set(tensors.unverified(terms)))
                 if nan or inf:
                     non_finite[names[key]] = (nan, inf)
                 if clamped:
@@ -275,8 +315,11 @@ class ModelMergeAnimaSave:
                 return out
             return produce
 
-        entries = [(names[key], dtype, source.weights[key].shape, weight(key, source.terms(key)))
-                   for key in source.weights]
+        entries = []
+        for key in source.weights:
+            terms = source.terms(key)
+            produce = weight(key, terms, source.linear_fallback(key, terms))
+            entries.append((names[key], dtype, source.weights[key].shape, produce))
         entries += [(names[key], value.dtype, value.shape, lambda value=value: tensors.on_cpu(value))
                     for key, value in source.buffers.items()]
         entries += [(name, value.dtype, value.shape, lambda value=value: value)
@@ -298,19 +341,28 @@ class ModelMergeAnimaSave:
             result = {"format": "pt", **base}
             if record_metadata:
                 result[history.DATA_HASH_KEY] = data_sha256
-            warnings = describe_problems(non_finite, saturated, save_dtype)
+            warnings = describe_problems(non_finite, saturated, unmatched, save_dtype)
             if warnings:
                 logging.warning("%s %s: %s", TAG, filename, warnings)
                 result["anima_merge.warnings"] = warnings
             return result
 
         path = os.path.join(folder, filename)
-        writer.write(path, entries, metadata, len(json.dumps(base).encode()) + 8192)
+        writer.write(path, entries, metadata, len(json.dumps(base).encode()) + 16384)
         logging.info("%s saved %s (%s)", TAG, path, save_dtype)
         return {}
 
 
-def describe_problems(non_finite, saturated, save_dtype):
+def describe_unmatched(counts):
+    """Text about weights that could not be taken from their file; its length is bounded."""
+    examples = ", ".join(f"{name[:100]}: {count}" for name, count in counts.most_common(5))
+    return (
+        f"{sum(counts.values())} weights could not be matched to their source file ({examples}) and were "
+        "used as ComfyUI held them in memory, which may be less precise than the file."
+    )
+
+
+def describe_problems(non_finite, saturated, unmatched, save_dtype):
     """Text for the warnings entry; its length is bounded."""
     lines = []
     if non_finite:
@@ -322,6 +374,8 @@ def describe_problems(non_finite, saturated, save_dtype):
     if saturated:
         lines.append(f"{sum(saturated.values())} values in {len(saturated)} tensors were beyond the "
                      f"{save_dtype} range and were stored as the largest finite value.")
+    if unmatched:
+        lines.append(describe_unmatched(unmatched))
     return "\n".join(lines)
 
 

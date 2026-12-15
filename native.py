@@ -54,4 +54,9 @@ def core():
     spec = importlib.util.spec_from_file_location(MODULE_NAME, path, loader=loader)
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)
+    if module.__version__ != VERSION:
+        raise ImportError(
+            f"Anima Merge core binary is version {module.__version__}, the node is {VERSION}: {path}\n"
+            "Update the node completely, or rebuild with: python scripts/build_native.py"
+        )
     return module

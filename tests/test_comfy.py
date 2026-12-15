@@ -479,8 +479,8 @@ def test_renamed_files_and_rewritten_weights(output, tmp_path):
     assert kinds.count("edited") == 1
 
 
-def test_recording_can_be_switched_off(output):
-    merged = merge(model(seed=1), model(seed=2))
+def test_recording_can_be_switched_off(output, tmp_path):
+    merged = merge(on_disk(tmp_path, "a.safetensors", seed=1), on_disk(tmp_path, "b.safetensors", seed=2))
     on = header_of(save(merged, output, record=True, prompt={"1": "workflow"}))["__metadata__"]
     off = header_of(save(merged, output, record=False, prompt={"1": "workflow"}))["__metadata__"]
     assert {"anima_merge.history", "anima_merge.record", "prompt"} <= set(on)
