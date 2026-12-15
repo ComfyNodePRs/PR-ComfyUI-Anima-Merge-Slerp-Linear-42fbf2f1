@@ -1,6 +1,13 @@
 # ComfyUI Anima Merge (Slerp / Linear)
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/thumbnail-dark.svg">
+    <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/thumbnail-light.svg" width="860">
+  </picture>
+</p>
+
+<p align="center">
   <b>English</b> | <a href="README.ja.md">日本語</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
@@ -11,9 +18,9 @@
   <br>
   <a href="https://www.python.org/"><img alt="Python 3.12–3.15" src="https://img.shields.io/badge/Python-3.12--3.15-3776AB?logo=python&logoColor=white"></a>
   <a href="https://www.rust-lang.org/"><img alt="Rust 2024" src="https://img.shields.io/badge/Rust-edition_2024-000000?logo=rust&logoColor=white"></a>
-  <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?logo=javascript&logoColor=black">
+  <img alt="JavaScript ES2026" src="https://img.shields.io/badge/JavaScript-ES2026-F7DF1E?logo=javascript&logoColor=black">
   <br>
-  <a href="https://github.com/Comfy-Org/ComfyUI"><img alt="ComfyUI" src="https://img.shields.io/badge/ComfyUI-0.48.2+-1f1f1f"></a>
+  <a href="https://github.com/Comfy-Org/ComfyUI"><img alt="ComfyUI 0.49.1 tested" src="https://img.shields.io/badge/ComfyUI_tested-0.49.1-1f1f1f"></a>
   <a href="https://pytorch.org/"><img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white"></a>
   <a href="https://github.com/huggingface/safetensors"><img alt="safetensors" src="https://img.shields.io/badge/safetensors-FFD21E?logo=huggingface&logoColor=black"></a>
   <a href="https://pyo3.rs/"><img alt="PyO3 0.30" src="https://img.shields.io/badge/PyO3-0.30-CE412B"></a>
@@ -22,6 +29,8 @@
   <img alt="Linux x86_64 and aarch64" src="https://img.shields.io/badge/Linux-x86__64_%7C_aarch64-FCC624?logo=linux&logoColor=black">
   <img alt="macOS Universal2" src="https://img.shields.io/badge/macOS-Universal_2_(Intel_%7C_Apple_Silicon)-000000?logo=apple&logoColor=white">
   <img alt="Windows x86_64 and ARM64" src="https://img.shields.io/badge/Windows-x86__64_%7C_ARM64-0078D4">
+  <br>
+  <img alt="Verified on Intel and AMD x86_64" src="https://img.shields.io/badge/verified-Intel_%7C_AMD_x86__64-2ea44f">
 </p>
 
 Merge Anima models with Slerp or linear interpolation, with per-block and LLM adapter control.
@@ -37,6 +46,7 @@ Also works with Cosmos Predict 2 2B.
 - **Merge history in the file**, which stays readable after merging merged models again and again
 - **No build step and no extra Python packages**: binaries for Linux, macOS and Windows are included
 - **English, Japanese, Simplified and Traditional Chinese**, following ComfyUI's language setting
+- **Verified on Intel / AMD x86_64**, with automated tests on every build and in a real ComfyUI installation
 
 ## Install
 
@@ -186,6 +196,14 @@ side exactly, so NaN or Inf on the other side does not spread.
 - Linux needs glibc 2.28 or newer, macOS 11 or newer. Python 3.12 to 3.15, including the free-threaded build
   of 3.15. All merging runs on the CPU.
 - Node names, slider names, logs, errors and file metadata are in English.
+
+### Tested platforms
+
+| Platform                                | How it is verified                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Intel / AMD x86_64** (Linux, Windows) | **Verified**: the full test suite with ComfyUI on every build, and in a real ComfyUI installation |
+| Linux aarch64, Apple Silicon            | The full test suite with ComfyUI on every build                                                   |
+| Intel Mac, Windows ARM64                | The Rust core only: there is no current PyTorch package for them on PyPI                          |
 
 ## Build from source
 

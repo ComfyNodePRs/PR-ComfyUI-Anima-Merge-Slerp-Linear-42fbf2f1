@@ -9,11 +9,13 @@ dependencies = []
 
 [project.urls]
 Repository = "https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear"
+Issues = "https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/issues"
+Changelog = "https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/releases"
 
 [tool.comfy]
 PublisherId = "rikunarita7669"
 DisplayName = "ComfyUI Anima Merge (Slerp / Linear)"
-Icon = ""
+Icon = "https://raw.githubusercontent.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/main/assets/icon.png"
 
 [tool.ruff]
 line-length = 120

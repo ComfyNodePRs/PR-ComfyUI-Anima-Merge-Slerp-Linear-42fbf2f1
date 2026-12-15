@@ -1,6 +1,13 @@
 # ComfyUI Anima Merge (Slerp / Linear)
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/thumbnail-dark.svg">
+    <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/thumbnail-light.svg" width="860">
+  </picture>
+</p>
+
+<p align="center">
   <a href="README.md">English</a> | <b>日本語</b> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
@@ -11,9 +18,9 @@
   <br>
   <a href="https://www.python.org/"><img alt="Python 3.12–3.15" src="https://img.shields.io/badge/Python-3.12--3.15-3776AB?logo=python&logoColor=white"></a>
   <a href="https://www.rust-lang.org/"><img alt="Rust 2024" src="https://img.shields.io/badge/Rust-edition_2024-000000?logo=rust&logoColor=white"></a>
-  <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?logo=javascript&logoColor=black">
+  <img alt="JavaScript ES2026" src="https://img.shields.io/badge/JavaScript-ES2026-F7DF1E?logo=javascript&logoColor=black">
   <br>
-  <a href="https://github.com/Comfy-Org/ComfyUI"><img alt="ComfyUI" src="https://img.shields.io/badge/ComfyUI-0.48.2+-1f1f1f"></a>
+  <a href="https://github.com/Comfy-Org/ComfyUI"><img alt="ComfyUI 0.49.1 tested" src="https://img.shields.io/badge/ComfyUI_tested-0.49.1-1f1f1f"></a>
   <a href="https://pytorch.org/"><img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white"></a>
   <a href="https://github.com/huggingface/safetensors"><img alt="safetensors" src="https://img.shields.io/badge/safetensors-FFD21E?logo=huggingface&logoColor=black"></a>
   <a href="https://pyo3.rs/"><img alt="PyO3 0.30" src="https://img.shields.io/badge/PyO3-0.30-CE412B"></a>
@@ -22,6 +29,8 @@
   <img alt="Linux x86_64 and aarch64" src="https://img.shields.io/badge/Linux-x86__64_%7C_aarch64-FCC624?logo=linux&logoColor=black">
   <img alt="macOS Universal2" src="https://img.shields.io/badge/macOS-Universal_2_(Intel_%7C_Apple_Silicon)-000000?logo=apple&logoColor=white">
   <img alt="Windows x86_64 and ARM64" src="https://img.shields.io/badge/Windows-x86__64_%7C_ARM64-0078D4">
+  <br>
+  <img alt="Verified on Intel and AMD x86_64" src="https://img.shields.io/badge/verified-Intel_%7C_AMD_x86__64-2ea44f">
 </p>
 
 Anima モデルを Slerp または線形補間でマージします。ブロックごとの比率と LLM アダプターの比率を指定できます。
@@ -36,6 +45,7 @@ Cosmos Predict 2 2B にも使えます。
 - **マージ履歴をファイルに記録**。マージ済みモデル同士のマージを重ねても読める形で残ります
 - **ビルドも追加パッケージも不要**: Linux・macOS・Windows 用のバイナリを同梱
 - **英語・日本語・簡体字・繁体字**に対応し、ComfyUI の言語設定に従います
+- **Intel / AMD の x86_64 は動作検証済み**: ビルドのたびの自動テストと、実際の ComfyUI での確認
 
 ## インストール
 
@@ -179,6 +189,14 @@ Inf は混ざりません。
 - Linux は glibc 2.28 以降、macOS は 11 以降。Python は 3.12〜3.15（3.15 のフリースレッド版を含む）。マージはすべて
   CPU で行います。
 - ノード名、スライダー名、ログ、エラー、ファイルのメタデータは英語です。
+
+### 動作検証の状況
+
+| プラットフォーム                         | 検証方法                                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| **Intel / AMD x86_64**（Linux、Windows） | **検証済み**: ビルドのたびに ComfyUI を使った全テストを実行し、実際の ComfyUI でも確認 |
+| Linux aarch64、Apple Silicon             | ビルドのたびに ComfyUI を使った全テストを実行                                          |
+| Intel Mac、Windows ARM64                 | Rust コアのみ（PyPI に現行の PyTorch がないため）                                      |
 
 ## ソースからのビルド
 
