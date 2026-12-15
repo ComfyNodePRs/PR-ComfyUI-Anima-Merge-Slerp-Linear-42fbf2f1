@@ -1,6 +1,13 @@
 # ComfyUI Anima Merge (Slerp / Linear)
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/thumbnail-dark.svg">
+    <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/thumbnail-light.svg" width="860">
+  </picture>
+</p>
+
+<p align="center">
   <a href="README.md">English</a> | <a href="README.ja.md">日本語</a> | <b>简体中文</b> | <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
@@ -11,9 +18,9 @@
   <br>
   <a href="https://www.python.org/"><img alt="Python 3.12–3.15" src="https://img.shields.io/badge/Python-3.12--3.15-3776AB?logo=python&logoColor=white"></a>
   <a href="https://www.rust-lang.org/"><img alt="Rust 2024" src="https://img.shields.io/badge/Rust-edition_2024-000000?logo=rust&logoColor=white"></a>
-  <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?logo=javascript&logoColor=black">
+  <img alt="JavaScript ES2026" src="https://img.shields.io/badge/JavaScript-ES2026-F7DF1E?logo=javascript&logoColor=black">
   <br>
-  <a href="https://github.com/Comfy-Org/ComfyUI"><img alt="ComfyUI" src="https://img.shields.io/badge/ComfyUI-0.48.2+-1f1f1f"></a>
+  <a href="https://github.com/Comfy-Org/ComfyUI"><img alt="ComfyUI 0.49.1 tested" src="https://img.shields.io/badge/ComfyUI_tested-0.49.1-1f1f1f"></a>
   <a href="https://pytorch.org/"><img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white"></a>
   <a href="https://github.com/huggingface/safetensors"><img alt="safetensors" src="https://img.shields.io/badge/safetensors-FFD21E?logo=huggingface&logoColor=black"></a>
   <a href="https://pyo3.rs/"><img alt="PyO3 0.30" src="https://img.shields.io/badge/PyO3-0.30-CE412B"></a>
@@ -22,6 +29,8 @@
   <img alt="Linux x86_64 and aarch64" src="https://img.shields.io/badge/Linux-x86__64_%7C_aarch64-FCC624?logo=linux&logoColor=black">
   <img alt="macOS Universal2" src="https://img.shields.io/badge/macOS-Universal_2_(Intel_%7C_Apple_Silicon)-000000?logo=apple&logoColor=white">
   <img alt="Windows x86_64 and ARM64" src="https://img.shields.io/badge/Windows-x86__64_%7C_ARM64-0078D4">
+  <br>
+  <img alt="Verified on Intel and AMD x86_64" src="https://img.shields.io/badge/verified-Intel_%7C_AMD_x86__64-2ea44f">
 </p>
 
 使用 Slerp 或线性插值合并 Anima 模型，可分别设置各层以及 LLM 适配器的比例。
@@ -36,6 +45,7 @@
 - **把合并历史写入文件**，即使反复合并已合并的模型也依然可读
 - **无需编译、无需额外的 Python 包**：附带 Linux、macOS 和 Windows 的二进制文件
 - 支持**英语、日语、简体中文和繁体中文**，跟随 ComfyUI 的语言设置
+- **Intel / AMD x86_64 已验证**：每次构建都会自动测试，并已在真实的 ComfyUI 中确认
 
 ## 安装
 
@@ -172,6 +182,14 @@ This file: [s:77d1c0ab45e8f902]
 - Linux 需要 glibc 2.28 或更高版本，macOS 需要 11 或更高版本。支持 Python 3.12 至 3.15（含 3.15 的自由线程版）。
   合并全部在 CPU 上进行。
 - 节点名、滑块名、日志、错误信息和文件元数据均为英文。
+
+### 验证情况
+
+| 平台                                     | 验证方式                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| **Intel / AMD x86_64**（Linux、Windows） | **已验证**：每次构建都用 ComfyUI 运行完整测试，并已在真实的 ComfyUI 中确认 |
+| Linux aarch64、Apple Silicon             | 每次构建都用 ComfyUI 运行完整测试                                          |
+| Intel Mac、Windows ARM64                 | 仅测试 Rust 核心（PyPI 上没有适用的当前 PyTorch）                          |
 
 ## 从源码构建
 
