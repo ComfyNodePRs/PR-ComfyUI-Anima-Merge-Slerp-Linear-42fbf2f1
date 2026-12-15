@@ -32,7 +32,8 @@ function domTarget(element) {
     if (node?.comfyClass !== NODE) return null;
     return {
         name: row.dataset.widgetName,
-        anchor: () => (row.isConnected ? { row: row.getBoundingClientRect(), node: box.getBoundingClientRect() } : null),
+        anchor: () =>
+            row.isConnected ? { row: row.getBoundingClientRect(), node: box.getBoundingClientRect() } : null,
     };
 }
 

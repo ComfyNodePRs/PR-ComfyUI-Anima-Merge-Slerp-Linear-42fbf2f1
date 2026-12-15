@@ -24,20 +24,19 @@ from comfy.cli_args import args  # noqa: E402
 
 args.cpu = True
 
-import psutil  # noqa: E402
-import torch  # noqa: E402
-from safetensors.torch import load_file, save_file  # noqa: E402
-
 import comfy.lora  # noqa: E402
 import comfy.model_patcher  # noqa: E402
 import comfy.ops  # noqa: E402
-import folder_paths  # noqa: E402
+import psutil  # noqa: E402
+import torch  # noqa: E402
 from comfy.ldm.anima.model import Anima, LLMAdapter  # noqa: E402
 from comfy.ldm.cosmos.predict2 import MiniTrainDIT  # noqa: E402
+from safetensors.torch import load_file, save_file  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-spec = importlib.util.spec_from_file_location("anima_merge", os.path.join(ROOT, "__init__.py"),
-                                              submodule_search_locations=[ROOT])
+spec = importlib.util.spec_from_file_location(
+    "anima_merge", os.path.join(ROOT, "__init__.py"), submodule_search_locations=[ROOT]
+)
 package = importlib.util.module_from_spec(spec)
 sys.modules["anima_merge"] = package
 spec.loader.exec_module(package)
@@ -51,6 +50,7 @@ PREFIX = "diffusion_model."
 
 # ---------------------------------------------------------------- test models
 
+
 class Wrapper(torch.nn.Module):
     def __init__(self, dit):
         super().__init__()
@@ -60,18 +60,51 @@ class Wrapper(torch.nn.Module):
         return {"model.diffusion_model." + key: value for key, value in unet_state_dict.items()}
 
 
-def architecture(anima=True, blocks=28, adapter_layers=2, in_channels=16, channels=96, device="cpu",
-                 operations=comfy.ops.manual_cast, dtype=torch.float32):
+def architecture(
+    anima=True,
+    blocks=28,
+    adapter_layers=2,
+    in_channels=16,
+    channels=96,
+    device="cpu",
+    operations=comfy.ops.manual_cast,
+    dtype=torch.float32,
+):
     cls = Anima if anima else MiniTrainDIT
     dit = cls.__new__(cls)
     MiniTrainDIT.__init__(
-        dit, max_img_h=240, max_img_w=240, max_frames=128, in_channels=in_channels, out_channels=16,
-        patch_spatial=2, patch_temporal=1, concat_padding_mask=True, model_channels=channels, num_blocks=blocks,
-        num_heads=4, crossattn_emb_channels=32, pos_emb_cls="rope3d", pos_emb_learnable=True, use_adaln_lora=True,
-        adaln_lora_dim=16, device=device, dtype=dtype, operations=operations)
+        dit,
+        max_img_h=240,
+        max_img_w=240,
+        max_frames=128,
+        in_channels=in_channels,
+        out_channels=16,
+        patch_spatial=2,
+        patch_temporal=1,
+        concat_padding_mask=True,
+        model_channels=channels,
+        num_blocks=blocks,
+        num_heads=4,
+        crossattn_emb_channels=32,
+        pos_emb_cls="rope3d",
+        pos_emb_learnable=True,
+        use_adaln_lora=True,
+        adaln_lora_dim=16,
+        device=device,
+        dtype=dtype,
+        operations=operations,
+    )
     if anima:
-        dit.llm_adapter = LLMAdapter(source_dim=32, target_dim=32, model_dim=32, num_layers=adapter_layers,
-                                     num_heads=4, device=device, dtype=dtype, operations=operations)
+        dit.llm_adapter = LLMAdapter(
+            source_dim=32,
+            target_dim=32,
+            model_dim=32,
+            num_layers=adapter_layers,
+            num_heads=4,
+            device=device,
+            dtype=dtype,
+            operations=operations,
+        )
     return dit
 
 
@@ -82,8 +115,12 @@ LIMITS = {
     torch.float8_e4m3fn: (448.0, 2.0**-9),
 }
 # magnitudes that round to infinity: the largest value plus half a step
-OVERFLOW = {torch.float32: (2 - 2.0**-24) * 2.0**127, torch.float16: 65520.0,
-            torch.bfloat16: (2 - 2.0**-8) * 2.0**127, torch.float8_e4m3fn: 464.0}
+OVERFLOW = {
+    torch.float32: (2 - 2.0**-24) * 2.0**127,
+    torch.float16: 65520.0,
+    torch.bfloat16: (2 - 2.0**-8) * 2.0**127,
+    torch.float8_e4m3fn: 464.0,
+}
 PATTERNS = ["random", "maximum", "tiny", "zeros", "mixed", "nonfinite"]
 
 
@@ -149,7 +186,7 @@ def on_disk(folder, name, **options):
 
 
 def merge(model1, model2, ratio=0.5, mode="slerp", **ratios):
-    return MERGE.merge(model1, model2, mode, **{**{g: ratio for g in nodes.GROUPS}, **ratios})[0]
+    return MERGE.merge(model1, model2, mode, **{**dict.fromkeys(nodes.GROUPS, ratio), **ratios})[0]
 
 
 def weights(patcher):
@@ -161,12 +198,6 @@ def weights(patcher):
             weight = comfy.lora.calculate_weight(patches, weight.clone(), key, intermediate_dtype=weight.dtype)
         out[key] = weight
     return out
-
-
-@pytest.fixture
-def output(tmp_path):
-    folder_paths.set_output_directory(str(tmp_path))
-    return tmp_path
 
 
 def save(patcher, output, dtype="BF16", record=True, prompt=None):
@@ -188,6 +219,7 @@ def saved_weights(path):
 
 
 # ------------------------------------------------- an independent reference
+
 
 def reference(a, b, ratio, mode, dtype):
     """What the merge should produce, computed with torch in float64."""
@@ -236,13 +268,15 @@ def check_merge(first, second, ratio, mode, merged):
 
 # ------------------------------------------------------------------- merging
 
+
 def test_node_definition():
     inputs = nodes.ModelMergeAnima.INPUT_TYPES()["required"]
     assert list(inputs)[:3] == ["model1", "model2", "merge_mode"]
     assert "llm_adapter." in inputs and "pos_embedder." not in inputs
     assert inputs["blocks.27."][1]["default"] == 1.0
     saving = nodes.ModelMergeAnimaSave.INPUT_TYPES()["required"]
-    assert saving["save_dtype"] == (["FP64", "FP32", "BF16", "FP16"], {"default": "BF16"})
+    assert saving["save_dtype"][0] == ["FP64", "FP32", "BF16", "FP16"]
+    assert saving["save_dtype"][1]["default"] == "BF16"
     assert saving["record_metadata"][1]["default"] is True
     assert set(package.NODE_CLASS_MAPPINGS) == {"ModelMergeAnima", "ModelMergeAnimaSave"}
     assert package.NODE_DISPLAY_NAME_MAPPINGS["ModelMergeAnimaSave"] == "Model Merge Anima Save"
@@ -252,20 +286,46 @@ def test_node_definition():
 def test_every_weight_of_the_full_size_models_has_a_slider(anima):
     cls = Anima if anima else MiniTrainDIT
     dit = cls.__new__(cls)
-    MiniTrainDIT.__init__(dit, max_img_h=240, max_img_w=240, max_frames=128, in_channels=16, out_channels=16,
-                          patch_spatial=2, patch_temporal=1, concat_padding_mask=True, model_channels=2048,
-                          num_blocks=28, num_heads=16, crossattn_emb_channels=1024, pos_emb_cls="rope3d",
-                          pos_emb_learnable=True, use_adaln_lora=True, adaln_lora_dim=256, device="meta",
-                          dtype=torch.float32, operations=comfy.ops.manual_cast)
+    MiniTrainDIT.__init__(
+        dit,
+        max_img_h=240,
+        max_img_w=240,
+        max_frames=128,
+        in_channels=16,
+        out_channels=16,
+        patch_spatial=2,
+        patch_temporal=1,
+        concat_padding_mask=True,
+        model_channels=2048,
+        num_blocks=28,
+        num_heads=16,
+        crossattn_emb_channels=1024,
+        pos_emb_cls="rope3d",
+        pos_emb_learnable=True,
+        use_adaln_lora=True,
+        adaln_lora_dim=256,
+        device="meta",
+        dtype=torch.float32,
+        operations=comfy.ops.manual_cast,
+    )
     if anima:
-        dit.llm_adapter = LLMAdapter(source_dim=1024, target_dim=1024, model_dim=1024, num_layers=6, num_heads=16,
-                                     device="meta", dtype=torch.float32, operations=comfy.ops.manual_cast)
+        dit.llm_adapter = LLMAdapter(
+            source_dim=1024,
+            target_dim=1024,
+            model_dim=1024,
+            num_layers=6,
+            num_heads=16,
+            device="meta",
+            dtype=torch.float32,
+            operations=comfy.ops.manual_cast,
+        )
     for key in dit.state_dict():
         assert any(key.startswith(group) for group in nodes.GROUPS), key
 
 
-@pytest.mark.parametrize("dtype", [torch.float32, torch.bfloat16, torch.float16, torch.float8_e4m3fn],
-                         ids=["fp32", "bf16", "fp16", "fp8"])
+@pytest.mark.parametrize(
+    "dtype", [torch.float32, torch.bfloat16, torch.float16, torch.float8_e4m3fn], ids=["fp32", "bf16", "fp16", "fp8"]
+)
 @pytest.mark.parametrize("pattern1, pattern2", [(a, b) for a in PATTERNS for b in PATTERNS])
 def test_extreme_values(dtype, pattern1, pattern2):
     narrow = {"channels": 48}
@@ -320,9 +380,18 @@ def test_merging_while_the_models_are_loaded(output):
         assert torch.equal(value, original[key]), key
 
 
-@pytest.mark.parametrize("layout", [
-    {"anima": False}, {"blocks": 27}, {"blocks": 29}, {"adapter_layers": 3}, {"in_channels": 17}, {"channels": 128},
-], ids=["predict2", "27-blocks", "29-blocks", "adapter-layers", "in-channels", "width"])
+@pytest.mark.parametrize(
+    "layout",
+    [
+        {"anima": False},
+        {"blocks": 27},
+        {"blocks": 29},
+        {"adapter_layers": 3},
+        {"in_channels": 17},
+        {"channels": 128},
+    ],
+    ids=["predict2", "27-blocks", "29-blocks", "adapter-layers", "in-channels", "width"],
+)
 def test_similar_but_incompatible_models_are_rejected(layout):
     for first, second in ((model(), model(**layout)), (model(**layout), model())):
         with pytest.raises(ValueError, match="cannot be merged"):
@@ -436,6 +505,7 @@ def test_quantized_models(output):
 
 # ------------------------------------------------------------------- history
 
+
 def record_of(path):
     return json.loads(header_of(path)["__metadata__"]["anima_merge.record"])
 
@@ -458,8 +528,16 @@ def test_history_survives_repeated_merging(output, tmp_path):
         for parent in (node.get(k) for k in ("of", "model1", "model2")):
             assert parent is None or parent in record["nodes"]
     text = header_of(third)["__metadata__"]["anima_merge.history"]
-    for expected in ("base.safetensors", "style.safetensors", "character.safetensors", "slerp merge",
-                     "linear merge", "saved as FP16", "anima_merge_00002_.safetensors", "blocks 0-27 0.7"):
+    for expected in (
+        "base.safetensors",
+        "style.safetensors",
+        "character.safetensors",
+        "slerp merge",
+        "linear merge",
+        "saved as FP16",
+        "anima_merge_00002_.safetensors",
+        "blocks 0-27 0.7",
+    ):
         assert expected in text, expected
     assert len(text) < 6000
 
@@ -506,6 +584,7 @@ def test_saving_an_unmerged_model_converts_it(output):
 
 def test_interrupting_leaves_no_partial_file(output):
     import comfy.model_management
+
     merged = merge(model(seed=1), model(seed=2))
     comfy.model_management.interrupt_current_processing()
     with pytest.raises(comfy.model_management.InterruptProcessingException):
@@ -514,6 +593,7 @@ def test_interrupting_leaves_no_partial_file(output):
 
 
 # -------------------------------------------------------------------- memory
+
 
 class Peak:
     """Highest resident memory while the block runs, relative to its start."""
@@ -594,11 +674,25 @@ def test_with_comfyui_model_classes(output, name):
     import comfy.model_base
     import comfy.supported_models
 
-    unet_config = dict(
-        image_model="anima" if name == "Anima" else "cosmos_predict2", max_img_h=240, max_img_w=240,
-        max_frames=128, in_channels=16, out_channels=16, patch_spatial=2, patch_temporal=1,
-        concat_padding_mask=True, model_channels=96, num_blocks=28, num_heads=4, crossattn_emb_channels=32,
-        pos_emb_cls="rope3d", pos_emb_learnable=True, use_adaln_lora=True, adaln_lora_dim=16)
+    unet_config = {
+        "image_model": "anima" if name == "Anima" else "cosmos_predict2",
+        "max_img_h": 240,
+        "max_img_w": 240,
+        "max_frames": 128,
+        "in_channels": 16,
+        "out_channels": 16,
+        "patch_spatial": 2,
+        "patch_temporal": 1,
+        "concat_padding_mask": True,
+        "model_channels": 96,
+        "num_blocks": 28,
+        "num_heads": 4,
+        "crossattn_emb_channels": 32,
+        "pos_emb_cls": "rope3d",
+        "pos_emb_learnable": True,
+        "use_adaln_lora": True,
+        "adaln_lora_dim": 16,
+    }
 
     def build(seed):
         config = getattr(comfy.supported_models, name)(dict(unet_config))
@@ -617,5 +711,8 @@ def test_with_comfyui_model_classes(output, name):
     assert set(saved) == core_names
     assert all(key.startswith("model.diffusion_model.") for key in saved)
     key = "model.diffusion_model.blocks.0.self_attn.q_proj.weight"
-    want = 0.5 * first.model.state_dict()[key.removeprefix("model.")] + 0.5 * second.model.state_dict()[key.removeprefix("model.")]
+    want = (
+        0.5 * first.model.state_dict()[key.removeprefix("model.")]
+        + 0.5 * second.model.state_dict()[key.removeprefix("model.")]
+    )
     assert torch.allclose(saved[key], want, rtol=1e-6, atol=1e-9)

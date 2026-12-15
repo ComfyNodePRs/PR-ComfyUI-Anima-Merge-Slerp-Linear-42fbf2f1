@@ -162,8 +162,9 @@ def _resolve_source(node, records):
     stored = header["__metadata__"].get(DATA_HASH_KEY)
     if stored and stored != data:
         # the weights were rewritten by a tool that kept our metadata
-        return add_record(records, _identifier("e", head, data),
-                          {"type": "edited", "of": head, "sha256": whole, "files": [name]})
+        return add_record(
+            records, _identifier("e", head, data), {"type": "edited", "of": head, "sha256": whole, "files": [name]}
+        )
     add_record(records, head, {"files": [name]})
     return head
 
@@ -177,23 +178,36 @@ def resolve(node, records, seen=None):
         identifier = _resolve_source(node, records)
     elif isinstance(node, Modified):
         base = resolve(node.base, records, seen)
-        identifier = add_record(records, _identifier("x", base, node.tensors, node.digest()),
-                                {"type": "modified", "of": base, "tensors": node.tensors})
+        identifier = add_record(
+            records,
+            _identifier("x", base, node.tensors, node.digest()),
+            {"type": "modified", "of": base, "tensors": node.tensors},
+        )
     else:
         first = resolve(node.model1, records, seen)
         second = resolve(node.model2, records, seen)
         identifier = add_record(
-            records, _identifier("m", node.mode, first, second, node.share),
-            {"type": "merge", "mode": node.mode, "model1": first, "model2": second, "share": node.share})
+            records,
+            _identifier("m", node.mode, first, second, node.share),
+            {"type": "merge", "mode": node.mode, "model1": first, "model2": second, "share": node.share},
+        )
     seen[id(node)] = identifier
     return identifier
 
 
 def add_save(records, head, dtype, filename):
-    return add_record(records, _identifier("s", head, dtype), {
-        "type": "save", "of": head, "dtype": dtype, "tool": TOOL, "files": [filename],
-        "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
-    })
+    return add_record(
+        records,
+        _identifier("s", head, dtype),
+        {
+            "type": "save",
+            "of": head,
+            "dtype": dtype,
+            "tool": TOOL,
+            "files": [filename],
+            "date": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d"),
+        },
+    )
 
 
 def _model_order(item):
@@ -254,17 +268,25 @@ def _line(identifier, record):
     if kind == "file":
         return f"[{identifier}] model file {files}\n    sha256 {record.get('sha256')}"
     if kind == "merge":
-        return (f"[{identifier}] {record.get('mode')} merge of model1 [{record.get('model1')}] "
-                f"and model2 [{record.get('model2')}]\n    model1 share: {describe_share(record.get('share', {}))}")
+        return (
+            f"[{identifier}] {record.get('mode')} merge of model1 [{record.get('model1')}] "
+            f"and model2 [{record.get('model2')}]\n    model1 share: {describe_share(record.get('share', {}))}"
+        )
     if kind == "save":
-        return (f"[{identifier}] saved as {record.get('dtype')} from [{record.get('of')}] "
-                f"on {record.get('date')}\n    file: {files}")
+        return (
+            f"[{identifier}] saved as {record.get('dtype')} from [{record.get('of')}] "
+            f"on {record.get('date')}\n    file: {files}"
+        )
     if kind == "modified":
-        return (f"[{identifier}] [{record.get('of')}] with {record.get('tensors')} tensors changed "
-                "by other nodes (LoRA etc.)")
+        return (
+            f"[{identifier}] [{record.get('of')}] with {record.get('tensors')} tensors changed "
+            "by other nodes (LoRA etc.)"
+        )
     if kind == "edited":
-        return (f"[{identifier}] {files}: weights of [{record.get('of')}] rewritten by another tool\n"
-                f"    sha256 {record.get('sha256')}")
+        return (
+            f"[{identifier}] {files}: weights of [{record.get('of')}] rewritten by another tool\n"
+            f"    sha256 {record.get('sha256')}"
+        )
     return f"[{identifier}] model of unknown origin ({record.get('model', '?')}) {files}".rstrip()
 
 
@@ -272,9 +294,13 @@ def metadata(records, head):
     """The two metadata entries describing how ``head`` was made."""
     order = _ordered(records, head)
     text = "\n".join(
-        ["Anima merge history, oldest first.",
-         '"model1 share" is the weight of model1: 1 keeps model1, 0 takes model2.', ""]
+        [
+            "Anima merge history, oldest first.",
+            '"model1 share" is the weight of model1: 1 keeps model1, 0 takes model2.',
+            "",
+        ]
         + [_line(identifier, records[identifier]) for identifier in order]
-        + ["", f"This file: [{head}]"])
+        + ["", f"This file: [{head}]"]
+    )
     record = {"format": FORMAT, "head": head, "nodes": {identifier: records[identifier] for identifier in order}}
     return {HISTORY_KEY: text, RECORD_KEY: json.dumps(record, separators=(",", ":"), sort_keys=True)}

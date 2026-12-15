@@ -14,16 +14,24 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "bin"
-SOURCES = ["rust", "scripts/build_native.py", "scripts/pgo_workload.py", "scripts/build_info.py",
-           ".github/workflows/build.yml"]
-EXPECTED = [f"{platform}/_anima_merge_core.{flavor}.{'pyd' if platform.startswith('windows') else 'so'}"
-            for platform in ("linux-x86_64", "linux-aarch64", "macos-universal2", "windows-x86_64", "windows-arm64")
-            for flavor in ("abi3", "abi3t")]
+SOURCES = [
+    "rust",
+    "scripts/build_native.py",
+    "scripts/pgo_workload.py",
+    "scripts/build_info.py",
+    ".github/workflows/build.yml",
+]
+EXPECTED = [
+    f"{platform}/_anima_merge_core.{flavor}.{'pyd' if platform.startswith('windows') else 'so'}"
+    for platform in ("linux-x86_64", "linux-aarch64", "macos-universal2", "windows-x86_64", "windows-arm64")
+    for flavor in ("abi3", "abi3t")
+]
 
 
 def source_hash():
-    listing = subprocess.run(["git", "ls-files", "-s", "--", *SOURCES], cwd=ROOT, check=True,
-                             capture_output=True).stdout
+    listing = subprocess.run(
+        ["git", "ls-files", "-s", "--", *SOURCES], cwd=ROOT, check=True, capture_output=True
+    ).stdout
     return hashlib.sha256(listing).hexdigest()
 
 
@@ -36,9 +44,12 @@ def write():
     if missing:
         raise SystemExit(f"missing binaries: {missing}")
     (BIN / "SHA256SUMS").write_text("".join(f"{digest(BIN / name)}  {name}\n" for name in EXPECTED), newline="\n")
-    info = {"source": source_hash(), "commit": os.environ.get("GITHUB_SHA"),
-            "rustc": subprocess.run(["rustc", "--version"], capture_output=True, text=True).stdout.strip(),
-            "optimisation": "LTO, PGO, BOLT (Linux)"}
+    info = {
+        "source": source_hash(),
+        "commit": os.environ.get("GITHUB_SHA"),
+        "rustc": subprocess.run(["rustc", "--version"], capture_output=True, text=True, check=True).stdout.strip(),
+        "optimisation": "LTO, PGO, BOLT (Linux)",
+    }
     (BIN / "BUILD_INFO.json").write_text(json.dumps(info, indent=2) + "\n", newline="\n")
 
 

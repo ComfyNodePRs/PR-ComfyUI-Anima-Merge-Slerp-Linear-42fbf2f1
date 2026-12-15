@@ -171,11 +171,7 @@ fn encode_bf16(v: f64) -> u16 {
     let x = to_odd_f32(v).to_bits();
     let rounded = ((x as u64 + 0x7FFF + ((x >> 16) & 1) as u64) >> 16) as u16;
     let nan = 0x7FC0 | (((v.to_bits() >> 63) as u16) << 15);
-    if v.is_nan() {
-        nan
-    } else {
-        rounded
-    }
+    if v.is_nan() { nan } else { rounded }
 }
 
 /// Elements converted per step where the conversion goes through a small buffer.

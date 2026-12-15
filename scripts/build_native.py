@@ -47,7 +47,14 @@ def find_profdata():
     if os.environ.get("LLVM_PROFDATA"):
         return os.environ["LLVM_PROFDATA"]
     exe = ".exe" if sys.platform == "win32" else ""
-    inside = Path(output(["rustc", "--print", "sysroot"])) / "lib" / "rustlib" / host_triple() / "bin" / f"llvm-profdata{exe}"
+    inside = (
+        Path(output(["rustc", "--print", "sysroot"]))
+        / "lib"
+        / "rustlib"
+        / host_triple()
+        / "bin"
+        / f"llvm-profdata{exe}"
+    )
     if inside.exists():
         return str(inside)
     found = shutil.which("llvm-profdata")
@@ -57,13 +64,29 @@ def find_profdata():
 
 
 def cargo_build(python, flavor, target, work, rustflags):
-    environment = dict(os.environ, PYO3_PYTHON=str(python), CARGO_TARGET_DIR=str(work),
-                       CARGO_ENCODED_RUSTFLAGS="\x1f".join(rustflags))
+    environment = dict(
+        os.environ, PYO3_PYTHON=str(python), CARGO_TARGET_DIR=str(work), CARGO_ENCODED_RUSTFLAGS="\x1f".join(rustflags)
+    )
     if sys.platform == "darwin":
         environment.setdefault("MACOSX_DEPLOYMENT_TARGET", "11.0")
     # --target keeps the flags away from build scripts
-    run(["cargo", "build", "--release", "--locked", "--manifest-path", ROOT / "rust" / "Cargo.toml",
-         "-p", "anima-merge-py", "--features", flavor, "--target", target], env=environment)
+    run(
+        [
+            "cargo",
+            "build",
+            "--release",
+            "--locked",
+            "--manifest-path",
+            ROOT / "rust" / "Cargo.toml",
+            "-p",
+            "anima-merge-py",
+            "--features",
+            flavor,
+            "--target",
+            target,
+        ],
+        env=environment,
+    )
     name = {"win32": f"{NAME}.dll", "darwin": f"lib{NAME}.dylib"}.get(sys.platform, f"lib{NAME}.so")
     return Path(work) / target / "release" / name
 
@@ -96,14 +119,22 @@ def pgo(python, flavor, target, work, destination):
 
 
 def find_bolt():
-    for name in ("llvm-bolt", "llvm-bolt-22", "llvm-bolt-21", "llvm-bolt-20", "llvm-bolt-19", "llvm-bolt-18"):
+    for name in (
+        "llvm-bolt",
+        "llvm-bolt-23",
+        "llvm-bolt-22",
+        "llvm-bolt-21",
+        "llvm-bolt-20",
+        "llvm-bolt-19",
+        "llvm-bolt-18",
+    ):
         found = shutil.which(name)
         if found:
             return Path(found).resolve()
     candidates = sorted(glob.glob("/usr/lib/llvm-*/bin/llvm-bolt"), reverse=True)
     if candidates:
         return Path(candidates[0])
-    raise SystemExit("llvm-bolt not found (apt install bolt-19)")
+    raise SystemExit("llvm-bolt not found (apt install bolt-23)")
 
 
 def bolt(python, binary, work):
@@ -112,13 +143,30 @@ def bolt(python, binary, work):
     instrumented, optimised = work / "bolt-instrumented.so", work / "bolt-optimised.so"
     profile.unlink(missing_ok=True)
     # the runtime library is looked up relative to the llvm-bolt installation
-    run([llvm_bolt, binary, "-instrument", "-o", instrumented, f"--instrumentation-file={profile}",
-         "--runtime-instrumentation-lib=libbolt_rt_instr.a"])
+    run(
+        [
+            llvm_bolt,
+            binary,
+            "-instrument",
+            "-o",
+            instrumented,
+            f"--instrumentation-file={profile}",
+            "--runtime-instrumentation-lib=libbolt_rt_instr.a",
+        ]
+    )
     run([python, WORKLOAD, instrumented])
     if not profile.is_file() or not profile.stat().st_size:
         raise SystemExit("the BOLT workload produced no profile")
-    flags = ["-reorder-blocks=ext-tsp", "-reorder-functions=cdsort", "-split-functions", "-split-all-cold",
-             "-split-eh", "-icf=1", "-use-gnu-stack", "-dyno-stats"]
+    flags = [
+        "-reorder-blocks=ext-tsp",
+        "-reorder-functions=cdsort",
+        "-split-functions",
+        "-split-all-cold",
+        "-split-eh",
+        "-icf=1",
+        "-use-gnu-stack",
+        "-dyno-stats",
+    ]
     run([llvm_bolt, binary, "-o", optimised, f"-data={profile}", *flags])
     shutil.copy2(optimised, binary)
 
@@ -138,6 +186,7 @@ def main():
     if destination is None:
         sys.path.insert(0, str(ROOT))
         import native
+
         destination = Path(native.binary_path()).parent
     destination.mkdir(parents=True, exist_ok=True)
     target = args.target or host_triple()

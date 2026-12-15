@@ -14,10 +14,18 @@ import torch
 from .tensors import as_buffer
 
 SAFETENSORS_DTYPES = {
-    torch.float64: "F64", torch.float32: "F32", torch.float16: "F16", torch.bfloat16: "BF16",
-    torch.float8_e4m3fn: "F8_E4M3", torch.float8_e5m2: "F8_E5M2",
-    torch.int64: "I64", torch.int32: "I32", torch.int16: "I16", torch.int8: "I8",
-    torch.uint8: "U8", torch.bool: "BOOL",
+    torch.float64: "F64",
+    torch.float32: "F32",
+    torch.float16: "F16",
+    torch.bfloat16: "BF16",
+    torch.float8_e4m3fn: "F8_E4M3",
+    torch.float8_e5m2: "F8_E5M2",
+    torch.int64: "I64",
+    torch.int32: "I32",
+    torch.int16: "I16",
+    torch.int8: "I8",
+    torch.uint8: "U8",
+    torch.bool: "BOOL",
 }
 
 
@@ -32,8 +40,11 @@ def write(path, entries, metadata, metadata_reserve):
     header, offset = {}, 0
     for name, dtype, shape, _ in entries:
         size = torch.Size(shape).numel() * torch.empty(0, dtype=dtype).element_size()
-        header[name] = {"dtype": SAFETENSORS_DTYPES[dtype], "shape": list(shape),
-                        "data_offsets": [offset, offset + size]}
+        header[name] = {
+            "dtype": SAFETENSORS_DTYPES[dtype],
+            "shape": list(shape),
+            "data_offsets": [offset, offset + size],
+        }
         offset += size
 
     reserve = len(json.dumps(header).encode()) + metadata_reserve + 4096
@@ -46,7 +57,9 @@ def write(path, entries, metadata, metadata_reserve):
             for name, dtype, shape, produce in entries:
                 tensor = produce()
                 if tensor.dtype != dtype or tuple(tensor.shape) != tuple(shape):
-                    raise RuntimeError(f"{name}: expected {dtype} {tuple(shape)}, got {tensor.dtype} {tuple(tensor.shape)}")
+                    raise RuntimeError(
+                        f"{name}: expected {dtype} {tuple(shape)}, got {tensor.dtype} {tuple(tensor.shape)}"
+                    )
                 data = memoryview(as_buffer(tensor))
                 digest.update(data)
                 file.write(data)

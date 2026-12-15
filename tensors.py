@@ -8,9 +8,8 @@ once, however many merges produced it.
 import hashlib
 import os
 
-import torch
-
 import comfy.lora
+import torch
 from comfy.model_patcher import get_key_weight
 from comfy.weight_adapter import WeightAdapterBase
 
@@ -104,9 +103,12 @@ class Dequantized:
         value = self.convert(value, inplace=True)
         # ComfyUI multiplies in float32; redo it in float64 if that is all the layout does
         exact = exact_dequantize(self.tensor)
-        if exact is not None and exact.shape == value.shape:
-            if torch.equal(exact.to(torch.float32).to(value.dtype), value):
-                return exact
+        if (
+            exact is not None
+            and exact.shape == value.shape
+            and torch.equal(exact.to(torch.float32).to(value.dtype), value)
+        ):
+            return exact
         return value if value.dtype in DTYPE_NAMES else value.to(torch.float32)
 
 
@@ -220,7 +222,12 @@ class MergedWeight(WeightAdapterBase):
     def value(self):
         if self._value is None:
             coefficient, leaf = self.terms[0]
-            if len(self.terms) == 1 and coefficient == 1.0 and isinstance(leaf, Raw) and leaf.tensor.dtype == self.dtype:
+            if (
+                len(self.terms) == 1
+                and coefficient == 1.0
+                and isinstance(leaf, Raw)
+                and leaf.tensor.dtype == self.dtype
+            ):
                 self._value = on_cpu(leaf.tensor)
             else:
                 self._value = materialize(self.terms, self.dtype)[0]

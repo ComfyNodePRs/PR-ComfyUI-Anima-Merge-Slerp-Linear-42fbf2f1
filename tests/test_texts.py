@@ -47,5 +47,8 @@ def test_node_translations(language):
         assert set(translated[name]) == set(english)
         assert set(translated[name]["inputs"]) == set(english["inputs"])
     # the sliders are explained by the panel only: a second, built-in tooltip would cover it
-    assert not any("tooltip" in spec[1] for name, spec in nodes.ModelMergeAnima.INPUT_TYPES()["required"].items()
-                   if name in nodes.GROUPS)
+    assert not any(
+        "tooltip" in spec[1]
+        for name, spec in nodes.ModelMergeAnima.INPUT_TYPES()["required"].items()
+        if name in nodes.GROUPS
+    )

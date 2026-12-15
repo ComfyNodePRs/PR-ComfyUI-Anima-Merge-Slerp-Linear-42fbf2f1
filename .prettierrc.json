@@ -1,0 +1,6 @@
+{
+  "printWidth": 120,
+  "tabWidth": 2,
+  "proseWrap": "preserve",
+  "overrides": [{ "files": "*.js", "options": { "tabWidth": 4 } }]
+}

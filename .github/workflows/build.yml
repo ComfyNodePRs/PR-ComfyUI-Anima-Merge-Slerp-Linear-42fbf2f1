@@ -68,15 +68,19 @@ jobs:
         id: python-t
         with:
           python-version: "3.15t"
-          allow-prereleases: true
       - uses: actions/setup-python@v7
         id: python
         with:
           python-version: "3.12"
       - name: BOLT
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -qq -y bolt-19 || sudo apt-get install -qq -y bolt-18
+          # BOLT of the current LLVM release; the distribution's version if apt.llvm.org is unreachable
+          . /etc/os-release
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          echo "deb http://apt.llvm.org/$VERSION_CODENAME/ llvm-toolchain-$VERSION_CODENAME-23 main" |
+            sudo tee /etc/apt/sources.list.d/llvm.list >/dev/null
+          sudo apt-get update -qq || true
+          sudo apt-get install -qq -y bolt-23 || sudo apt-get install -qq -y bolt-19
           python scripts/build_native.py --stage bolt --out dist \
             --python "${{ steps.python.outputs.python-path }}" --python-t "${{ steps.python-t.outputs.python-path }}"
       - name: Require no newer glibc than 2.28
@@ -108,7 +112,6 @@ jobs:
         id: python-t
         with:
           python-version: "3.15t"
-          allow-prereleases: true
       - uses: actions/setup-python@v7
         id: python
         with:
@@ -139,7 +142,6 @@ jobs:
         id: python-t
         with:
           python-version: "3.15t"
-          allow-prereleases: true
       - uses: actions/setup-python@v7
         id: python
         with:
@@ -209,7 +211,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.15t"
-          allow-prereleases: true
       - name: Core tests, free-threaded 3.15 (abi3t)
         run: |
           python -m pip install pytest
@@ -217,7 +218,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.15"
-          allow-prereleases: true
       - name: Core tests, 3.15 (abi3)
         run: |
           python -m pip install pytest

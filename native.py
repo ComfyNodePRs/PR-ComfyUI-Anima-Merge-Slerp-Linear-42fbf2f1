@@ -6,7 +6,7 @@ import os
 import platform
 import sys
 import sysconfig
-from functools import lru_cache
+from functools import cache
 
 MODULE_NAME = "_anima_merge_core"
 VERSION = "1.0.0"
@@ -20,16 +20,18 @@ def binary_path(root=None):
         target = {"win-amd64": "windows-x86_64", "win-arm64": "windows-arm64"}.get(sysconfig.get_platform())
         suffix = ".pyd"
     elif sys.platform.startswith("linux"):
-        target = {"x86_64": "linux-x86_64", "amd64": "linux-x86_64",
-                  "aarch64": "linux-aarch64", "arm64": "linux-aarch64"}.get(platform.machine().lower())
+        target = {
+            "x86_64": "linux-x86_64",
+            "amd64": "linux-x86_64",
+            "aarch64": "linux-aarch64",
+            "arm64": "linux-aarch64",
+        }.get(platform.machine().lower())
         suffix = ".so"
     else:
         target, suffix = None, ""
     if target is None:
         raise ImportError(f"Anima Merge has no binary for this platform ({sys.platform}, {platform.machine()})")
 
-    if sys.version_info < (3, 12):
-        raise ImportError("Anima Merge needs Python 3.12 or newer")
     if sysconfig.get_config_var("Py_GIL_DISABLED"):
         if sys.version_info < (3, 15):
             raise ImportError("Anima Merge supports free-threaded Python from 3.15")
@@ -41,7 +43,7 @@ def binary_path(root=None):
     return os.path.join(root, target, f"{MODULE_NAME}.{flavor}{suffix}")
 
 
-@lru_cache(maxsize=None)
+@cache
 def core():
     """The extension module. ``ANIMA_MERGE_CORE`` overrides the binary path."""
     path = os.environ.get("ANIMA_MERGE_CORE") or binary_path()

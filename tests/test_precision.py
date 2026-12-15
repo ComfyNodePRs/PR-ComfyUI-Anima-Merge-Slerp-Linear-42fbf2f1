@@ -14,18 +14,17 @@ import pytest
 if not os.environ.get("COMFYUI_PATH"):
     pytest.skip("COMFYUI_PATH is not set", allow_module_level=True)
 
-import torch
-from safetensors.torch import load_file, save_file
-from test_comfy import MERGE, ROOT, header_of, history, nodes, output, save  # noqa: F401
-
 import comfy.model_detection
 import comfy.model_management
 import comfy.sd
 import comfy.supported_models
 import comfy.utils
 import comfy.weight_adapter.lora
+import torch
 from comfy.ldm.anima import model as anima
 from comfy_extras.nodes_model_merging import ModelMergeSimple
+from safetensors.torch import load_file, save_file
+from test_comfy import MERGE, ROOT, header_of, history, nodes, save
 
 native = __import__("anima_merge.native", fromlist=["native"])
 LAYER = "blocks.0.mlp.layer1.weight"
@@ -90,7 +89,7 @@ def load(path, **options):
 
 
 def merge(model1, model2, ratio=0.5, mode="linear"):
-    return MERGE.merge(model1, model2, mode, **{g: ratio for g in nodes.GROUPS})[0]
+    return MERGE.merge(model1, model2, mode, **dict.fromkeys(nodes.GROUPS, ratio))[0]
 
 
 def saved(path):
@@ -192,7 +191,7 @@ def test_weights_changed_in_memory_are_used_and_reported(output, tmp_path, caplo
     assert "could not be matched" in caplog.text
     path = save(merged, output, "FP64")
     want = mean(a, b)
-    want[LAYER] = (a[LAYER].double() + 0.5 * b[LAYER].double())
+    want[LAYER] = a[LAYER].double() + 0.5 * b[LAYER].double()
     assert_equal(saved(path), want)
     assert "1 weights could not be matched" in warnings_in(path) and "a.safetensors: 1" in warnings_in(path)
     assert sorted(record_types(path)) == ["file", "merge", "save", "unknown"]

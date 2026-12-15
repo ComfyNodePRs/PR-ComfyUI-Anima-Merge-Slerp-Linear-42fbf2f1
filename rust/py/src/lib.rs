@@ -1,7 +1,7 @@
 //! Python bindings. Tensors are passed as buffers over their CPU memory
 //! (`tensor.reshape(-1).view(torch.uint8).numpy()`), so nothing is copied.
 
-use anima_merge_core::{count_non_finite, evaluate, plan, DType, Mode, Sum, Tensor, Term};
+use anima_merge_core::{DType, Mode, Sum, Tensor, Term, count_non_finite, evaluate, plan};
 use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -93,7 +93,7 @@ fn plan_merge(
         other => {
             return Err(PyValueError::new_err(format!(
                 "unknown merge_mode: {other}"
-            )))
+            )));
         }
     };
     let (a, b) = (terms(&a)?, terms(&b)?);

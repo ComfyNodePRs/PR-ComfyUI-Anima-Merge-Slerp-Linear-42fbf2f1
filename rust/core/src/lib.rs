@@ -11,7 +11,7 @@
 
 mod float;
 
-pub use float::{load, store, DType};
+pub use float::{DType, load, store};
 
 use rayon::prelude::*;
 
