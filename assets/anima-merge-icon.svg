@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
+  <title id="title">ComfyUI Anima Merge (Slerp / Linear)</title>
+  <desc id="desc">Transparent square registry icon with a centered 28-orbit liquid glass atom and two-line lockup.</desc>
+  <defs>
+    <ellipse id="orbit" cx="200" cy="112" rx="75" ry="23"/>
+    <path id="front" d="M 125 112 A 75 23 0 0 0 275 112"/>
+    <circle id="node" cx="275" cy="112" r="2.15"/>
+
+    <g id="orbits">
+      <use data-orbit="0" href="#orbit" transform="rotate(0 200 112)"/>
+      <use data-orbit="1" href="#orbit" transform="rotate(12.857142857 200 112)"/>
+      <use data-orbit="2" href="#orbit" transform="rotate(25.714285714 200 112)"/>
+      <use data-orbit="3" href="#orbit" transform="rotate(38.571428571 200 112)"/>
+      <use data-orbit="4" href="#orbit" transform="rotate(51.428571429 200 112)"/>
+      <use data-orbit="5" href="#orbit" transform="rotate(64.285714286 200 112)"/>
+      <use data-orbit="6" href="#orbit" transform="rotate(77.142857143 200 112)"/>
+      <use data-orbit="7" href="#orbit" transform="rotate(90 200 112)"/>
+      <use data-orbit="8" href="#orbit" transform="rotate(102.857142857 200 112)"/>
+      <use data-orbit="9" href="#orbit" transform="rotate(115.714285714 200 112)"/>
+      <use data-orbit="10" href="#orbit" transform="rotate(128.571428571 200 112)"/>
+      <use data-orbit="11" href="#orbit" transform="rotate(141.428571429 200 112)"/>
+      <use data-orbit="12" href="#orbit" transform="rotate(154.285714286 200 112)"/>
+      <use data-orbit="13" href="#orbit" transform="rotate(167.142857143 200 112)"/>
+      <use data-orbit="14" href="#orbit" transform="rotate(180 200 112)"/>
+      <use data-orbit="15" href="#orbit" transform="rotate(192.857142857 200 112)"/>
+      <use data-orbit="16" href="#orbit" transform="rotate(205.714285714 200 112)"/>
+      <use data-orbit="17" href="#orbit" transform="rotate(218.571428571 200 112)"/>
+      <use data-orbit="18" href="#orbit" transform="rotate(231.428571429 200 112)"/>
+      <use data-orbit="19" href="#orbit" transform="rotate(244.285714286 200 112)"/>
+      <use data-orbit="20" href="#orbit" transform="rotate(257.142857143 200 112)"/>
+      <use data-orbit="21" href="#orbit" transform="rotate(270 200 112)"/>
+      <use data-orbit="22" href="#orbit" transform="rotate(282.857142857 200 112)"/>
+      <use data-orbit="23" href="#orbit" transform="rotate(295.714285714 200 112)"/>
+      <use data-orbit="24" href="#orbit" transform="rotate(308.571428571 200 112)"/>
+      <use data-orbit="25" href="#orbit" transform="rotate(321.428571429 200 112)"/>
+      <use data-orbit="26" href="#orbit" transform="rotate(334.285714286 200 112)"/>
+      <use data-orbit="27" href="#orbit" transform="rotate(347.142857143 200 112)"/>
+    </g>
+
+    <g id="fronts">
+      <use href="#front" transform="rotate(0 200 112)"/>
+      <use href="#front" transform="rotate(12.857142857 200 112)"/>
+      <use href="#front" transform="rotate(25.714285714 200 112)"/>
+      <use href="#front" transform="rotate(38.571428571 200 112)"/>
+      <use href="#front" transform="rotate(51.428571429 200 112)"/>
+      <use href="#front" transform="rotate(64.285714286 200 112)"/>
+      <use href="#front" transform="rotate(77.142857143 200 112)"/>
+      <use href="#front" transform="rotate(90 200 112)"/>
+      <use href="#front" transform="rotate(102.857142857 200 112)"/>
+      <use href="#front" transform="rotate(115.714285714 200 112)"/>
+      <use href="#front" transform="rotate(128.571428571 200 112)"/>
+      <use href="#front" transform="rotate(141.428571429 200 112)"/>
+      <use href="#front" transform="rotate(154.285714286 200 112)"/>
+      <use href="#front" transform="rotate(167.142857143 200 112)"/>
+      <use href="#front" transform="rotate(180 200 112)"/>
+      <use href="#front" transform="rotate(192.857142857 200 112)"/>
+      <use href="#front" transform="rotate(205.714285714 200 112)"/>
+      <use href="#front" transform="rotate(218.571428571 200 112)"/>
+      <use href="#front" transform="rotate(231.428571429 200 112)"/>
+      <use href="#front" transform="rotate(244.285714286 200 112)"/>
+      <use href="#front" transform="rotate(257.142857143 200 112)"/>
+      <use href="#front" transform="rotate(270 200 112)"/>
+      <use href="#front" transform="rotate(282.857142857 200 112)"/>
+      <use href="#front" transform="rotate(295.714285714 200 112)"/>
+      <use href="#front" transform="rotate(308.571428571 200 112)"/>
+      <use href="#front" transform="rotate(321.428571429 200 112)"/>
+      <use href="#front" transform="rotate(334.285714286 200 112)"/>
+      <use href="#front" transform="rotate(347.142857143 200 112)"/>
+    </g>
+
+    <g id="endpoints">
+      <use data-endpoint="0" href="#node" transform="rotate(0 200 112)"/>
+      <use data-endpoint="1" href="#node" transform="rotate(12.857142857 200 112)"/>
+      <use data-endpoint="2" href="#node" transform="rotate(25.714285714 200 112)"/>
+      <use data-endpoint="3" href="#node" transform="rotate(38.571428571 200 112)"/>
+      <use data-endpoint="4" href="#node" transform="rotate(51.428571429 200 112)"/>
+      <use data-endpoint="5" href="#node" transform="rotate(64.285714286 200 112)"/>
+      <use data-endpoint="6" href="#node" transform="rotate(77.142857143 200 112)"/>
+      <use data-endpoint="7" href="#node" transform="rotate(90 200 112)"/>
+      <use data-endpoint="8" href="#node" transform="rotate(102.857142857 200 112)"/>
+      <use data-endpoint="9" href="#node" transform="rotate(115.714285714 200 112)"/>
+      <use data-endpoint="10" href="#node" transform="rotate(128.571428571 200 112)"/>
+      <use data-endpoint="11" href="#node" transform="rotate(141.428571429 200 112)"/>
+      <use data-endpoint="12" href="#node" transform="rotate(154.285714286 200 112)"/>
+      <use data-endpoint="13" href="#node" transform="rotate(167.142857143 200 112)"/>
+      <use data-endpoint="14" href="#node" transform="rotate(180 200 112)"/>
+      <use data-endpoint="15" href="#node" transform="rotate(192.857142857 200 112)"/>
+      <use data-endpoint="16" href="#node" transform="rotate(205.714285714 200 112)"/>
+      <use data-endpoint="17" href="#node" transform="rotate(218.571428571 200 112)"/>
+      <use data-endpoint="18" href="#node" transform="rotate(231.428571429 200 112)"/>
+      <use data-endpoint="19" href="#node" transform="rotate(244.285714286 200 112)"/>
+      <use data-endpoint="20" href="#node" transform="rotate(257.142857143 200 112)"/>
+      <use data-endpoint="21" href="#node" transform="rotate(270 200 112)"/>
+      <use data-endpoint="22" href="#node" transform="rotate(282.857142857 200 112)"/>
+      <use data-endpoint="23" href="#node" transform="rotate(295.714285714 200 112)"/>
+      <use data-endpoint="24" href="#node" transform="rotate(308.571428571 200 112)"/>
+      <use data-endpoint="25" href="#node" transform="rotate(321.428571429 200 112)"/>
+      <use data-endpoint="26" href="#node" transform="rotate(334.285714286 200 112)"/>
+      <use data-endpoint="27" href="#node" transform="rotate(347.142857143 200 112)"/>
+    </g>
+  </defs>
+
+  <use href="#orbits" fill="none" stroke="#17252E" stroke-opacity="0.46" stroke-width="1.85"/>
+  <use href="#orbits" fill="none" stroke="#B8C8D1" stroke-opacity="0.74" stroke-width="0.68"/>
+  <use href="#fronts" fill="none" stroke="#14222B" stroke-opacity="0.56" stroke-width="1.95"/>
+  <use href="#fronts" fill="none" stroke="#8EB4C2" stroke-opacity="0.27" stroke-width="1.05" transform="translate(0 0.45)"/>
+  <use href="#fronts" fill="none" stroke="#F0F7FA" stroke-opacity="0.97" stroke-width="0.76"/>
+
+  <use href="#endpoints" fill="#DCE7EC" stroke="#17252E" stroke-opacity="0.84" stroke-width="0.8"/>
+  <circle cx="200" cy="112" r="4.1" fill="#DCE7EC" stroke="#17252E" stroke-opacity="0.86" stroke-width="0.9"/>
+  <circle cx="200" cy="112" r="1.3" fill="#17252E"/>
+
+  <path d="M 200 199 V 220 M 188 220 H 212" fill="none" stroke="#1A2831" stroke-opacity="0.48" stroke-width="1.8"/>
+  <path d="M 200 199 V 220 M 188 220 H 212" fill="none" stroke="#DCE7EC" stroke-opacity="0.9" stroke-width="0.6"/>
+
+  <g font-family="Inter, Helvetica Neue, Arial, sans-serif" text-anchor="middle" text-rendering="geometricPrecision">
+    <text x="200" y="282" font-size="29" font-weight="600" letter-spacing="-0.75" fill="#D7E2E8" stroke="#1B2932" stroke-opacity="0.9" stroke-width="1.55" paint-order="stroke fill" stroke-linejoin="round">ComfyUI Anima Merge</text>
+    <text x="200" y="327" font-size="20" font-weight="400" letter-spacing="0.55" fill="#C6D3DA" stroke="#1B2932" stroke-opacity="0.84" stroke-width="1.2" paint-order="stroke fill" stroke-linejoin="round">(Slerp / Linear)</text>
+  </g>
+</svg>
