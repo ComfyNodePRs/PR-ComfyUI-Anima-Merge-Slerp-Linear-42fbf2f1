@@ -1,10 +1,7 @@
 # ComfyUI Anima Merge (Slerp / Linear)
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/thumbnail-dark.svg">
-    <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/thumbnail-light.svg" width="860">
-  </picture>
+  <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/anima-merge-thumbnail.svg" width="860">
 </p>
 
 <p align="center">

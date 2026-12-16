@@ -15,7 +15,8 @@ Changelog = "https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/rele
 [tool.comfy]
 PublisherId = "rikunarita7669"
 DisplayName = "ComfyUI Anima Merge (Slerp / Linear)"
-Icon = "https://raw.githubusercontent.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/main/assets/icon.png"
+Icon = "https://raw.githubusercontent.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/main/assets/anima-merge-icon.svg"
+Banner = "https://raw.githubusercontent.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/main/assets/anima-merge-banner.svg"
 
 [tool.ruff]
 line-length = 120
