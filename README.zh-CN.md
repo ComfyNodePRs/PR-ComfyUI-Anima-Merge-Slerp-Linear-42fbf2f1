@@ -1,10 +1,7 @@
 # ComfyUI Anima Merge (Slerp / Linear)
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/thumbnail-dark.svg">
-    <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/thumbnail-light.svg" width="860">
-  </picture>
+  <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/anima-merge-thumbnail.svg" width="860">
 </p>
 
 <p align="center">
@@ -285,6 +282,8 @@ COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests   # plus the node tests
 
 BOLT 只支持 Linux 的二进制格式。二进制文件在各自平台测试后，连同 `SHA256SUMS`、`BUILD_INFO.json` 和构建来源证明
 一起提交到 `bin/`：
+
+BOLT 会改写程序头，因此构建的最后会恢复 `PT_GNU_STACK` 头。没有它，glibc 2.41 及更新版本会拒绝加载该库。Linux 任务在 Ubuntu 26.04 上运行并检查这一点。
 
 ```bash
 gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-Slerp-Linear

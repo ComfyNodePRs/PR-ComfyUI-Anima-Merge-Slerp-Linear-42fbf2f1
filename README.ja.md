@@ -1,10 +1,7 @@
 # ComfyUI Anima Merge (Slerp / Linear)
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/thumbnail-dark.svg">
-    <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/thumbnail-light.svg" width="860">
-  </picture>
+  <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/anima-merge-thumbnail.svg" width="860">
 </p>
 
 <p align="center">
@@ -295,6 +292,8 @@ COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests   # plus the node tests
 
 BOLT は Linux のバイナリ形式にのみ対応します。バイナリは各プラットフォームでテストしたうえで、`SHA256SUMS`、
 `BUILD_INFO.json`、ビルド来歴の証明とともに `bin/` にコミットされます。
+
+BOLT はプログラムヘッダーを書き換えるため、ビルドの最後に `PT_GNU_STACK` ヘッダーを復元します。これがないと glibc 2.41 以降ではライブラリを読み込めません。Linux のジョブは Ubuntu 26.04 で実行し、これを検査します。
 
 ```bash
 gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-Slerp-Linear

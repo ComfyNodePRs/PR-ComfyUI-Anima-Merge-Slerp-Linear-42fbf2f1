@@ -20,6 +20,8 @@ import sys
 import sysconfig
 from pathlib import Path
 
+import elfstack
+
 ROOT = Path(__file__).resolve().parent.parent
 WORKLOAD = ROOT / "scripts" / "pgo_workload.py"
 NAME = "_anima_merge_core"
@@ -154,6 +156,7 @@ def bolt(python, binary, work):
             "--runtime-instrumentation-lib=libbolt_rt_instr.a",
         ]
     )
+    elfstack.make_stack_non_executable(instrumented)  # the workload may run on a glibc that refuses an executable stack
     run([python, WORKLOAD, instrumented])
     if not profile.is_file() or not profile.stat().st_size:
         raise SystemExit("the BOLT workload produced no profile")
@@ -207,6 +210,10 @@ def main():
             bolt(python, binary, work)
         if LINUX and args.stage != "pgo":
             run(["strip", "--strip-unneeded", binary])
+            # BOLT's -use-gnu-stack (needed for strip) removes PT_GNU_STACK; glibc 2.41+ then refuses to load the file
+            print(f"{binary.name}: PT_GNU_STACK {elfstack.make_stack_non_executable(binary)}")
+            if elfstack.stack_flags(binary) != elfstack.PF_RW:
+                raise SystemExit(f"{binary} would need an executable stack")
         run([python, WORKLOAD, binary])  # the final binary must load and run
         print(f"built {binary} ({binary.stat().st_size / 1e6:.2f} MB, {platform.machine()})")
 

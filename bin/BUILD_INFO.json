@@ -1,6 +1,6 @@
 {
-  "source": "e6200b9a071c2c4dbb96d65b7d36af50f7e8c741b639a287d571675a3fb11963",
-  "commit": "6a27183d90d9ce08d20421efba2466fe4e7e4a87",
+  "source": "7cbe215e9f819991a5e7c0276531ebf90e38aab452e66dac9dfaf9919bd15c1b",
+  "commit": "090e6d6ec97c44ebf929e5628aedc52327e8c982",
   "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
   "optimisation": "LTO, PGO, BOLT (Linux)"
 }
