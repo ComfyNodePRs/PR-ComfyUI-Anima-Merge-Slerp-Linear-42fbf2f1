@@ -17,6 +17,7 @@ BIN = ROOT / "bin"
 SOURCES = [
     "rust",
     "scripts/build_native.py",
+    "scripts/elfstack.py",
     "scripts/pgo_workload.py",
     "scripts/build_info.py",
     ".github/workflows/build.yml",

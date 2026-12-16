@@ -85,6 +85,13 @@ jobs:
             sudo apt-get install -qq -y "$(apt-cache search --names-only '^bolt-[0-9]+$' | cut -d' ' -f1 | sort -V | tail -1)"
           python scripts/build_native.py --stage bolt --out dist \
             --python "${{ steps.python.outputs.python-path }}" --python-t "${{ steps.python-t.outputs.python-path }}"
+      - name: Require a non-executable stack (glibc 2.41+ refuses to load anything else)
+        run: |
+          for binary in dist/*.so; do
+            flags=$(readelf -lW "$binary" | awk '/GNU_STACK/ {print $(NF-1)}')
+            echo "$binary: PT_GNU_STACK flags '$flags'"
+            [ "$flags" = RW ]
+          done
       - name: Require no newer glibc than 2.28
         run: |
           for binary in dist/*.so; do
