@@ -283,6 +283,8 @@ COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests   # plus the node tests
 BOLT 只支援 Linux 的二進位格式。二進位檔在各自平台測試後，連同 `SHA256SUMS`、`BUILD_INFO.json` 和建置來源證明
 一起提交到 `bin/`：
 
+BOLT 會改寫程式標頭，因此建置的最後會還原 `PT_GNU_STACK` 標頭。沒有它，glibc 2.41 及更新版本會拒絕載入該函式庫。Linux 工作在 Ubuntu 26.04 上執行並檢查這一點。
+
 ```bash
 gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-Slerp-Linear
 ```

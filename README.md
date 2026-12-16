@@ -306,6 +306,8 @@ identified from a file (its id is random, so such models are never taken for one
 BOLT only supports the Linux binary format. The binaries are tested on their platforms and committed to
 `bin/` with `SHA256SUMS`, `BUILD_INFO.json` and a build provenance attestation:
 
+BOLT rewrites the program headers, so the build restores the `PT_GNU_STACK` header afterwards. Without it glibc 2.41 and newer refuse to load the library. The Linux jobs run on Ubuntu 26.04 and check this.
+
 ```bash
 gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-Slerp-Linear
 ```
