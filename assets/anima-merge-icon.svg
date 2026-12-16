@@ -32,11 +32,11 @@
       <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.24"/>
     </linearGradient>
     <linearGradient id="typeEdge" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.92"/>
-      <stop offset="0.28" stop-color="#E8E8E8" stop-opacity="0.68"/>
-      <stop offset="0.58" stop-color="#A0A0A0" stop-opacity="0.42"/>
-      <stop offset="0.82" stop-color="#6F6F6F" stop-opacity="0.44"/>
-      <stop offset="1" stop-color="#F4F4F4" stop-opacity="0.76"/>
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="0.28" stop-color="#E8E8E8" stop-opacity="0.8"/>
+      <stop offset="0.58" stop-color="#A0A0A0" stop-opacity="0.56"/>
+      <stop offset="0.82" stop-color="#6F6F6F" stop-opacity="0.58"/>
+      <stop offset="1" stop-color="#F4F4F4" stop-opacity="0.88"/>
     </linearGradient>
     <filter id="typeDepth" x="-3%" y="-12%" width="106%" height="130%" color-interpolation-filters="sRGB">
       <feOffset in="SourceAlpha" dx="0" dy="0.7" result="typeOffset"/>
@@ -164,7 +164,7 @@
   <circle cx="199.2" cy="111.1" r="0.7" fill="#F8FFAD" fill-opacity="0.88"/>
 
   <g font-family="Inter, Helvetica Neue, Arial, sans-serif" text-anchor="middle" text-rendering="geometricPrecision" filter="url(#typeDepth)">
-    <text x="200" y="282" font-size="29" font-weight="600" letter-spacing="-0.75" fill="url(#typeGlass)" stroke="url(#typeEdge)" stroke-width="0.64" paint-order="stroke fill" stroke-linejoin="round">ComfyUI Anima Merge</text>
-    <text x="200" y="327" font-size="20" font-weight="400" letter-spacing="0.55" fill="url(#typeGlass)" fill-opacity="0.9" stroke="url(#typeEdge)" stroke-width="0.46" paint-order="stroke fill" stroke-linejoin="round">(Slerp / Linear)</text>
+    <text x="200" y="282" font-size="29" font-weight="500" letter-spacing="0.3" fill="url(#typeGlass)" stroke="url(#typeEdge)" stroke-width="0.78" paint-order="stroke fill" stroke-linejoin="round">ComfyUI Anima Merge</text>
+    <text x="200" y="327" font-size="20" font-weight="300" letter-spacing="1.2" fill="url(#typeGlass)" fill-opacity="0.9" stroke="url(#typeEdge)" stroke-width="0.58" paint-order="stroke fill" stroke-linejoin="round">(Slerp / Linear)</text>
   </g>
 </svg>
