@@ -1,0 +1,65 @@
+# Publishes the version in pyproject.toml to the Comfy Registry.
+# Runs when `version` changes on main, or by hand (Actions -> Publish to Comfy Registry -> Run workflow).
+# Needs the repository secret REGISTRY_ACCESS_TOKEN (a Registry personal access token).
+name: Publish to Comfy Registry
+
+on:
+  push:
+    branches: [main]
+    paths: [pyproject.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-registry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the custom node
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Has the version changed?
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, subprocess, tomllib
+
+          def version(text):
+              return tomllib.loads(text)["project"]["version"]
+
+          now = version(open("pyproject.toml", encoding="utf-8").read())
+          before = os.environ["BEFORE"]
+          publish = True
+          if os.environ["EVENT"] == "push" and before.strip("0"):
+              fetched = subprocess.run(["git", "fetch", "--no-tags", "--depth=1", "origin", before], capture_output=True)
+              old = subprocess.run(["git", "show", f"{before}:pyproject.toml"], capture_output=True, text=True)
+              if fetched.returncode == 0 and old.returncode == 0:
+                  publish = version(old.stdout) != now
+          print(f"version={now}")
+          print(f"publish={str(publish).lower()}")
+          PY
+      - name: Skip, the version did not change
+        if: steps.version.outputs.publish != 'true'
+        run: echo "pyproject.toml changed, but the version is still ${{ steps.version.outputs.version }} - nothing to publish."
+      - name: The binaries must match the sources
+        if: steps.version.outputs.publish == 'true'
+        # A version bump that comes with Rust changes is pushed before the Build workflow commits the new binaries.
+        run: |
+          python3 scripts/build_info.py --check || {
+            echo "::error::bin/ is older than the sources. Wait for the Build binaries workflow to commit the new binaries, then run this workflow again by hand."
+            exit 1
+          }
+      - name: Publish ${{ steps.version.outputs.version }}
+        if: steps.version.outputs.publish == 'true'
+        # Pinned to a commit of Comfy-Org/publish-node-action (main on 2026-12-17) because it receives the token.
+        uses: Comfy-Org/publish-node-action@d2366e7abb6ab16f3bb03e3520ae25c8cf749bc9
+        with:
+          personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
+          skip_checkout: "true"

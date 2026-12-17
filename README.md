@@ -315,6 +315,10 @@ gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunari
 On Intel Macs and Windows on Arm, only the core is tested: there is no current PyTorch package for them on
 PyPI.
 
+### Publishing
+
+When `version` in `pyproject.toml` changes on `main`, [`publish.yml`](.github/workflows/publish.yml) publishes it to the Comfy Registry with [publish-node-action](https://github.com/Comfy-Org/publish-node-action). It can also be run by hand, and it stops if `bin/` is older than the sources. It needs the repository secret `REGISTRY_ACCESS_TOKEN`.
+
 ## License
 
 [MIT](LICENSE)
